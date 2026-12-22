@@ -56,7 +56,8 @@ describe('OverviewPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/Kubescape Security .* Overview/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('meta-header')).toBeInTheDocument();
+    expect(screen.queryByText(/Kubescape Security .* Overview/i)).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Vulnerabilities' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Compliance' })).toBeInTheDocument();
     expect(await screen.findByText(/Unique advisories/i)).toBeInTheDocument();

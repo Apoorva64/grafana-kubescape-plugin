@@ -10,7 +10,6 @@ type Props = {
   clusterName?: string | null;
   selectedNamespaces: string[];
   selectedKinds?: string[];
-  title?: string;
   catalogRevision?: string | null;
 };
 
@@ -28,7 +27,7 @@ function scanAgeLabel(scanAge: Meta['scanAge']): string {
   }
 }
 
-export function MetaHeader({ meta, clusterName, selectedNamespaces, selectedKinds, title, catalogRevision }: Props) {
+export function MetaHeader({ meta, clusterName, selectedNamespaces, selectedKinds, catalogRevision }: Props) {
   const styles = useStyles2(getStyles);
   const namespaceLabel = selectedNamespaces.length === 0 ? 'All authorized namespaces' : selectedNamespaces.join(', ');
   const kindLabel = selectedKinds && selectedKinds.length > 0 ? selectedKinds.join(', ') : 'All kinds';
@@ -38,7 +37,6 @@ export function MetaHeader({ meta, clusterName, selectedNamespaces, selectedKind
     <header className={styles.header} data-testid="meta-header">
       <div className={styles.titleRow}>
         <div>
-          <h1 className={styles.title}>{title || clusterName || 'Kubescape Security'}</h1>
           <div className={styles.scope} title={`Namespaces: ${namespaceLabel}; Kinds: ${kindLabel}`}>
             <span>Cluster: {clusterName || 'Unnamed cluster'}</span>
             <span aria-hidden="true"> · </span>
@@ -117,15 +115,9 @@ const getStyles = (theme: GrafanaTheme2) => ({
     align-items: flex-start;
     gap: ${theme.spacing(1)};
   `,
-  title: css`
-    margin: 0;
-    font-size: ${theme.typography.h3.fontSize};
-    line-height: ${theme.typography.h3.lineHeight};
-  `,
   scope: css`
     color: ${theme.colors.text.secondary};
     font-size: ${theme.typography.bodySmall.fontSize};
-    margin-top: ${theme.spacing(0.5)};
     word-break: break-word;
   `,
   badges: css`

@@ -65,8 +65,9 @@ describe('Components/App', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Kubescape Security .* Overview/i)).toBeInTheDocument();
+      expect(screen.getByTestId('meta-header')).toBeInTheDocument();
     });
+    expect(screen.queryByRole('heading', { name: /Kubescape Security .* Overview/i })).not.toBeInTheDocument();
     expect(await screen.findByText('Newest scan')).toBeInTheDocument();
     expect(await screen.findByText(/Unique advisories/i)).toBeInTheDocument();
     expect((await screen.findAllByText(/Observed compliance/i)).length).toBeGreaterThanOrEqual(1);

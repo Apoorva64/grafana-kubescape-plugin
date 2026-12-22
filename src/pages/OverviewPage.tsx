@@ -80,7 +80,6 @@ function OverviewPage() {
           clusterName={clusterName}
           selectedNamespaces={namespaces}
           selectedKinds={kinds}
-          title="Kubescape Security — Overview"
         />
 
         <ScopeBar
