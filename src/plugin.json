@@ -6,7 +6,12 @@
   "backend": true,
   "executable": "gpx_backend",
   "info": {
-    "keywords": ["app", "kubernetes", "security", "kubescape"],
+    "keywords": [
+      "app",
+      "kubernetes",
+      "security",
+      "kubescape"
+    ],
     "description": "Read-only Kubescape vulnerability and compliance views for Grafana.",
     "author": {
       "name": "Kubescape"
@@ -22,10 +27,17 @@
   "includes": [
     {
       "type": "page",
+      "name": "Overview",
+      "path": "/a/%PLUGIN_ID%/overview",
+      "addToNav": true,
+      "defaultNav": true
+    },
+    {
+      "type": "page",
       "name": "Vulnerabilities",
       "path": "/a/%PLUGIN_ID%/vulnerabilities",
       "addToNav": true,
-      "defaultNav": true
+      "defaultNav": false
     },
     {
       "type": "page",

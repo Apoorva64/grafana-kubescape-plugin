@@ -36,7 +36,6 @@ import { SeverityBadge } from '../components/common/SeverityBadge';
 import { StatusBanner } from '../components/common/StatusBanner';
 import { AdvisoryExpanded } from '../components/vulnerabilities/AdvisoryExpanded';
 import { ImageExpanded } from '../components/vulnerabilities/ImageExpanded';
-import { OverviewPanel } from '../components/vulnerabilities/OverviewPanel';
 import { WorkloadExpanded } from '../components/vulnerabilities/WorkloadExpanded';
 import { DrilldownContext, FixBreakdown, SeveritySummary, TargetCell } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
@@ -55,11 +54,10 @@ import {
   updateSearchParams,
 } from '../utils/urlState';
 
-const TABS = ['overview', 'advisories', 'workloads', 'images', 'namespaces', 'diagnostics'] as const;
+const TABS = ['advisories', 'workloads', 'images', 'namespaces', 'diagnostics'] as const;
 type VulnerabilitiesTab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<VulnerabilitiesTab, string> = {
-  overview: 'Overview',
   advisories: 'CVEs & advisories',
   workloads: 'Workloads',
   images: 'Images',
@@ -67,7 +65,7 @@ const TAB_LABELS: Record<VulnerabilitiesTab, string> = {
   diagnostics: 'Diagnostics',
 };
 
-const TAB_SORTS: Record<Exclude<VulnerabilitiesTab, 'overview'>, readonly string[]> = {
+const TAB_SORTS: Record<VulnerabilitiesTab, readonly string[]> = {
   advisories: ['severity', 'cvss', 'id', 'affectedImages', 'affectedWorkloads', 'lastScanAt'],
   workloads: ['critical', 'high', 'findings', 'name', 'lastScanAt'],
   images: ['critical', 'high', 'findings', 'name', 'lastScanAt'],
@@ -75,7 +73,7 @@ const TAB_SORTS: Record<Exclude<VulnerabilitiesTab, 'overview'>, readonly string
   diagnostics: ['observedAt', 'outcome', 'reason'],
 };
 
-const TAB_DEFAULT_SORT: Record<Exclude<VulnerabilitiesTab, 'overview'>, string> = {
+const TAB_DEFAULT_SORT: Record<VulnerabilitiesTab, string> = {
   advisories: 'severity',
   workloads: 'critical',
   images: 'critical',
@@ -90,7 +88,7 @@ type VulnerabilitiesData =
   | { tab: 'namespaces'; page: NamespacePage }
   | { tab: 'diagnostics'; page: DiagnosticPage };
 
-function defaultSortOrder(tab: Exclude<VulnerabilitiesTab, 'overview'>): 'asc' | 'desc' {
+function defaultSortOrder(tab: VulnerabilitiesTab): 'asc' | 'desc' {
   if (tab === 'diagnostics') {
     return 'desc';
   }
@@ -106,7 +104,7 @@ function VulnerabilitiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { namespaceChoices, kindChoices, loading: choicesLoading } = useFilterChoices('vulnerabilities');
 
-  const tab = (parseEnumParam(searchParams, 'tab', TABS, 'overview') || 'overview') as VulnerabilitiesTab;
+  const tab = (parseEnumParam(searchParams, 'tab', TABS, 'advisories') || 'advisories') as VulnerabilitiesTab;
   const namespaces = parseListParam(searchParams, 'namespace', 50);
   const kinds = parseListParam(searchParams, 'kind', 50);
   const severities = parseSeverityParams(searchParams) as Severity[];
@@ -117,7 +115,7 @@ function VulnerabilitiesPage() {
   const offset = parseIntParam(searchParams, 'offset', 0, 0, 1_000_000);
   const diagnosticStatus = parseEnumParam(searchParams, 'status', DIAGNOSTIC_OUTCOMES, '') as DiagnosticOutcome | '';
 
-  const sortTab = tab === 'overview' ? 'advisories' : tab;
+  const sortTab = tab;
   const allowedSorts = TAB_SORTS[sortTab];
   const parsedSort = parseStringParam(searchParams, 'sort', { allowed: allowedSorts });
   const sort = parsedSort || TAB_DEFAULT_SORT[sortTab];
@@ -186,9 +184,6 @@ function VulnerabilitiesPage() {
   );
 
   const loadData = useMemo(() => {
-    if (tab === 'overview') {
-      return undefined;
-    }
     return async (revision: string, signal: AbortSignal): Promise<VulnerabilitiesData> => {
       if (tab === 'advisories') {
         const page = await apiClient.listAdvisories(
@@ -365,7 +360,7 @@ function VulnerabilitiesPage() {
   };
 
   const currentPage = data && data.tab === tab ? data.page : null;
-  const sortState: SortState | undefined = tab === 'overview' ? undefined : { field: sort, order };
+  const sortState: SortState = { field: sort, order };
 
   const emptyForTab = (title: string) => {
     if (meta?.state === 'empty') {
@@ -722,9 +717,7 @@ function VulnerabilitiesPage() {
           ))}
         </TabsBar>
 
-        {tab === 'overview' ? <OverviewPanel summary={summary} loading={summaryLoading} /> : null}
-
-        {tab !== 'overview' && !contentReady ? (
+        {!contentReady ? (
           summaryLoading ? (
             <div className={styles.loading} role="status">
               <Spinner size="md" /> Loading published observations…

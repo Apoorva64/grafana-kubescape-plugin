@@ -66,6 +66,7 @@ function MultiCheckboxFilter({ label, choices, selected, onChange, loading }: Mu
 
 type Props = {
   domain: Domain;
+  scopeLabel?: string;
   namespaceChoices: Choice[];
   kindChoices: Choice[];
   choicesLoading?: boolean;
@@ -154,6 +155,7 @@ export function DebouncedSearch({
 
 export function ScopeBar({
   domain,
+  scopeLabel,
   namespaceChoices,
   kindChoices,
   choicesLoading,
@@ -179,7 +181,7 @@ export function ScopeBar({
 }: Props) {
   const theme = useTheme2();
   const styles = useStyles2(getStyles);
-  const domainLabel = domain === 'vulnerabilities' ? 'Vulnerabilities' : 'Compliance';
+  const domainLabel = scopeLabel ?? (domain === 'vulnerabilities' ? 'Vulnerabilities' : 'Compliance');
 
   const toggleSeverity = (severity: Severity) => {
     const next = selectedSeverities.includes(severity)

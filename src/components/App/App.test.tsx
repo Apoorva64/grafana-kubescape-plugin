@@ -4,7 +4,12 @@ import { AppRootProps, PluginType } from '@grafana/data';
 import { render, screen, waitFor } from '@testing-library/react';
 import { apiClient } from '../../api/client';
 import { installFetchMock } from '../../testUtils/mockFetch';
-import { makeChoicePage, makeMeta, makeVulnSummaryResponse } from '../../testUtils/fixtures';
+import {
+  makeChoicePage,
+  makeComplianceSummaryResponse,
+  makeMeta,
+  makeVulnSummaryResponse,
+} from '../../testUtils/fixtures';
 import App from './App';
 
 jest.mock('@grafana/runtime', () => {
@@ -31,6 +36,9 @@ describe('Components/App', () => {
       if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
         return { data: makeVulnSummaryResponse() };
       }
+      if (url.pathname.endsWith('/v1/compliance/summary')) {
+        return { data: makeComplianceSummaryResponse() };
+      }
       return { data: makeChoicePage([]) };
     });
 
@@ -49,7 +57,7 @@ describe('Components/App', () => {
     } as unknown as AppRootProps;
   });
 
-  test('renders the vulnerabilities page by default', async () => {
+  test('renders the overview page by default with vulnerability and compliance stats', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App {...props} />
@@ -57,9 +65,45 @@ describe('Components/App', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Kubescape Security .* Vulnerabilities/i)).toBeInTheDocument();
+      expect(screen.getByText(/Kubescape Security .* Overview/i)).toBeInTheDocument();
     });
     expect(await screen.findByText(/Unique advisories/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Observed compliance/i)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  test('routes to the separate vulnerabilities page', async () => {
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            total: 0,
+            limit: 50,
+            offset: 0,
+            items: [],
+          },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities']}>
+        <App {...props} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Kubescape Security .* Vulnerabilities/i)).toBeInTheDocument();
+    });
+    expect(await screen.findByRole('tab', { name: 'CVEs & advisories' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
   });
 
   test('routes to the compliance page', async () => {

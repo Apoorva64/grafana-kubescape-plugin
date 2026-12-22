@@ -74,16 +74,13 @@ describe('VulnerabilitiesPage', () => {
 
     renderPage();
 
-    expect((await screen.findAllByText('No measured reports')).length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByText(/No observed container records\. Coverage is not measured\./i)).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'CVEs & advisories' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(await screen.findByText('No advisories match this scope')).toBeInTheDocument();
 
     const criticalChip = screen.getByRole('button', { name: /Critical/i });
     expect(criticalChip).toHaveTextContent('—');
     expect(criticalChip).not.toHaveTextContent(/Critical0/);
-
-    const progress = screen.getByRole('progressbar', { name: /container observations analyzed/i });
-    expect(progress).not.toHaveAttribute('aria-valuenow');
-    expect(progress).toHaveAttribute('aria-valuetext', expect.stringContaining('No observed container records'));
   });
 
   test('toggles severity chips and requests summary with the existing revision', async () => {
@@ -94,11 +91,15 @@ describe('VulnerabilitiesPage', () => {
       if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
         return { data: makeVulnSummaryResponse() };
       }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves')) {
+        return { data: makeAdvisoryPage() };
+      }
       return { data: makeChoicePage([]) };
     });
 
     renderPage();
-    await screen.findAllByText('Unique advisories');
+    await screen.findByRole('tab', { name: 'CVEs & advisories' });
+    await screen.findByText('ADV-1');
     const criticalChip = screen.getByRole('button', { name: /Critical/i });
     expect(criticalChip).toHaveAttribute('aria-pressed', 'false');
 

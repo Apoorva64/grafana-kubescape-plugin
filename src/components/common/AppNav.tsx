@@ -6,13 +6,20 @@ import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
 type Props = {
-  current: 'vulnerabilities' | 'compliance';
+  current: 'overview' | 'vulnerabilities' | 'compliance';
 };
 
 export function AppNav({ current }: Props) {
   const styles = useStyles2(getStyles);
   return (
     <nav className={styles.nav} aria-label="Kubescape Security pages">
+      <a
+        href={prefixRoute(ROUTES.Overview)}
+        className={`${styles.link} ${current === 'overview' ? styles.active : ''}`}
+        aria-current={current === 'overview' ? 'page' : undefined}
+      >
+        Overview
+      </a>
       <a
         href={prefixRoute(ROUTES.Vulnerabilities)}
         className={`${styles.link} ${current === 'vulnerabilities' ? styles.active : ''}`}

@@ -6,7 +6,8 @@ The implementation contract is [`docs/SPEC.md`](docs/SPEC.md) Revision 3.0 and [
 
 ## Highlights
 
-- **Vulnerabilities** — unique advisories, package variants, distinct image findings, container exposures, affected images/workloads, six severities (`Critical`, `High`, `Medium`, `Low`, `Negligible`, `Unknown`), CVSS display rules, fix availability, nullable per-exposure relevance, coverage and diagnostics.
+- **Overview** — default page combining vulnerability statistics (advisory/finding/workload totals, severity/fix charts, coverage) and compliance statistics (observed score, failed evaluations, evidence completeness) with shared namespace/kind scope.
+- **Vulnerabilities** — a separate page for advisory/workload/image/namespace/diagnostics tables and lazy details: unique advisories, package variants, distinct image findings, container exposures, affected images/workloads, six severities (`Critical`, `High`, `Medium`, `Low`, `Negligible`, `Unknown`), CVSS display rules, fix availability, nullable per-exposure relevance, coverage and diagnostics.
 - **Compliance** — the pinned 11-framework / 295-control catalog, equal-weight per-control observed score, fully-passed controls, failed evaluations by severity, failed resources, evidence states and sanitized WCS rule-path evidence with reviewed catalog guidance. `upstreamComplianceScore` is always `null`.
 - **Server-side authorization** — Grafana identity is checked against the provisioned deployment profile before any projection. Namespaces are intersected (`ceiling ∩ grant ∩ requested`), cluster scope and operator actions require explicit grants, and hidden records do not affect totals, filter choices, warnings or revision tokens.
 - **Bounded reconciliation** — metadata LIST polling, per-object UID/resourceVersion comparison, detail GETs only for new/changed/referenced objects, shared token-bucket rate limit, bounded workers and concurrency, size/time limits and retry/410/429 handling.
@@ -91,7 +92,8 @@ Both generators are deterministic for identical input. Do not edit generated fil
 3. Mount the deployment profile at the fixed operator path `/etc/kubescape-security-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
 4. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 5. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included). If using the repository `docker-compose.yaml`, add bind mounts for the profile at `/etc/kubescape-security-app/profile.yaml` and, for mounted mode, the kubeconfig under its allowed root. The page routes are:
-   - `/a/kubescape-security-app/vulnerabilities` (default)
+   - `/a/kubescape-security-app/overview` (default; vulnerability and compliance statistics)
+   - `/a/kubescape-security-app/vulnerabilities`
    - `/a/kubescape-security-app/compliance`
    - `/plugins/kubescape-security-app` (configuration)
 
