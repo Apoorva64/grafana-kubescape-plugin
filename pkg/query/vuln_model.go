@@ -478,7 +478,7 @@ func (e *Engine) buildVulnBase(scope *policy.Scope, inv Inventory, snap *store.V
 		b.empty = true
 	}
 	for _, om := range b.observations {
-		if om.obs.Outcome != domain.OutcomeAnalyzed {
+		if om.obs.Outcome != domain.OutcomeAnalyzed && om.obs.Outcome != domain.OutcomeUnsupported {
 			b.partial = true
 		}
 	}
@@ -547,9 +547,6 @@ func (b *vulnBase) warnings(cov dto.Coverage, omitted int) []dto.Warning {
 	list := baseSourceWarnings(b.snap.Warnings, b.inv)
 	if cov.Pending > 0 {
 		list = appendWarning(list, "pending_records", "Some container scan records are still pending.", countPtr(cov.Pending))
-	}
-	if cov.Unsupported > 0 {
-		list = appendWarning(list, "unsupported_schema", "Some scan records use an unsupported schema.", countPtr(cov.Unsupported))
 	}
 	if cov.Failed > 0 {
 		list = appendWarning(list, "failed_records", "Some scan records failed.", countPtr(cov.Failed))

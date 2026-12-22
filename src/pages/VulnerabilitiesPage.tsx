@@ -473,13 +473,19 @@ function VulnerabilitiesPage() {
     {
       key: 'severity',
       header: 'Severity',
-      render: (row) => <SeveritySummary counts={row.counts?.severity} />,
+      render: (row) => (
+        <SeveritySummary
+          counts={row.counts?.severity}
+          unavailableLabel={!row.counts && row.coverage.unsupported > 0 ? 'Unknown' : 'No measured reports'}
+        />
+      ),
       hideOnNarrow: true,
     },
     {
       key: 'findings',
       header: 'Matched findings',
-      render: (row) => (row.counts ? row.counts.imageFindings : 'No measured reports'),
+      render: (row) =>
+        row.counts ? row.counts.imageFindings : !row.counts && row.coverage.unsupported > 0 ? 'Unknown' : 'No measured reports',
     },
     {
       key: 'fixes',

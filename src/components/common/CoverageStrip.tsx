@@ -53,7 +53,7 @@ export function CoverageStrip({ coverage, compact }: Props) {
       {!compact ? (
         <div className={styles.breakdown}>
           <span>Pending: {coverage.pending}</span>
-          <span>Unsupported: {coverage.unsupported}</span>
+          <span>Unknown: {coverage.unsupported}</span>
           <span>Failed: {coverage.failed}</span>
           <span>Unresolved: {coverage.unresolved}</span>
         </div>

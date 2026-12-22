@@ -30,9 +30,15 @@ export function FixBreakdown({ fixes }: { fixes: FixCounts | null | undefined })
   );
 }
 
-export function SeveritySummary({ counts }: { counts: SeverityCounts | null | undefined }) {
+export function SeveritySummary({
+  counts,
+  unavailableLabel = 'No measured reports',
+}: {
+  counts: SeverityCounts | null | undefined;
+  unavailableLabel?: string;
+}) {
   if (!counts) {
-    return <>No measured reports</>;
+    return <>{unavailableLabel}</>;
   }
   const entries: Array<[string, number]> = [
     ['Critical', counts.critical],

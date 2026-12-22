@@ -791,7 +791,7 @@ func (s *Syncer) buildVulnerabilitySnapshot(attempt time.Time, now time.Time) (*
 		ReportErrors:      reportErrors,
 	})
 	for _, obs := range data.Observations {
-		if obs.Outcome != domain.OutcomeAnalyzed {
+		if obs.Outcome != domain.OutcomeAnalyzed && obs.Outcome != domain.OutcomeUnsupported {
 			partial = true
 			gaps = appendGapForLabels(gaps, obs.Target.Namespace, obs.Target.ClusterScoped, obs.Target.Kind, obs.Target.Name)
 		}
