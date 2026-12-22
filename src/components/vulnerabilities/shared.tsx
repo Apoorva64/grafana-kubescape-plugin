@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
-import { Button, useStyles2 } from '@grafana/ui';
+import { Button, useStyles2, useTheme2 } from '@grafana/ui';
 import { FindingCounts, FixCounts, Package, QueryParams, SeverityCounts, Target } from '../../api/types';
 import { EM_DASH, resourcesLabel } from '../../utils/format';
 import { compactParams } from '../../utils/urlState';
+import { getSeverityColor } from '../common/severity';
 
 export type DrilldownContext = {
   revision: string;
@@ -23,9 +24,9 @@ export function FixBreakdown({ fixes }: { fixes: FixCounts | null | undefined })
   }
   return (
     <span className={styles.fixList}>
-      <span>Available: {fixes.available}</span>
-      <span>Unavailable: {fixes.unavailable}</span>
-      <span>Unknown: {fixes.unknown}</span>
+      <span className={styles.fixAvailable}>Available: {fixes.available}</span>
+      <span className={styles.fixUnavailable}>Unavailable: {fixes.unavailable}</span>
+      <span className={styles.fixUnknown}>Unknown: {fixes.unknown}</span>
     </span>
   );
 }
@@ -37,6 +38,8 @@ export function SeveritySummary({
   counts: SeverityCounts | null | undefined;
   unavailableLabel?: string;
 }) {
+  const theme = useTheme2();
+  const styles = useStyles2(getStyles);
   if (!counts) {
     return <>{unavailableLabel}</>;
   }
@@ -52,7 +55,22 @@ export function SeveritySummary({
   if (nonZero.length === 0) {
     return <>0 findings</>;
   }
-  return <>{nonZero.map(([label, value]) => `${label}: ${value}`).join(' · ')}</>;
+  return (
+    <span className={styles.severityList}>
+      {nonZero.map(([label, value], index) => (
+        <React.Fragment key={label}>
+          {index > 0 ? (
+            <span className={styles.severitySeparator} aria-hidden="true">
+              {' · '}
+            </span>
+          ) : null}
+          <span className={styles.severityItem} style={{ color: getSeverityColor(theme, label) }}>
+            {label}: {value}
+          </span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
 }
 
 export function FindingCountsCell({ counts }: { counts: FindingCounts | null | undefined }) {
@@ -116,11 +134,33 @@ const stylesMuted = css`
 `;
 
 const getStyles = (theme: GrafanaTheme2) => ({
+  severityList: css`
+    display: inline;
+    line-height: 1.6;
+  `,
+  severityItem: css`
+    font-weight: ${theme.typography.fontWeightMedium};
+    white-space: nowrap;
+  `,
+  severitySeparator: css`
+    color: ${theme.colors.text.secondary};
+    white-space: nowrap;
+  `,
   fixList: css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing(0.25)};
     white-space: nowrap;
+    font-weight: ${theme.typography.fontWeightMedium};
+  `,
+  fixAvailable: css`
+    color: ${theme.colors.success.text};
+  `,
+  fixUnavailable: css`
+    color: ${theme.colors.error.text};
+  `,
+  fixUnknown: css`
+    color: ${theme.colors.text.secondary};
   `,
   muted: css`
     color: ${theme.colors.text.secondary};
