@@ -1,8 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { PluginPage } from '@grafana/runtime';
-import { Button, Spinner, Tab, TabsBar, useStyles2 } from '@grafana/ui';
+import { Spinner, Tab, TabsBar, useStyles2 } from '@grafana/ui';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -20,11 +20,13 @@ import {
   Severity,
   SEVERITIES,
 } from '../api/types';
-import { ControlDrawer } from '../components/compliance/ControlDrawer';
 import { ComplianceOverview } from '../components/compliance/ComplianceOverview';
-import { EvidenceDrawer } from '../components/compliance/EvidenceDrawer';
 import { FrameworkCards } from '../components/compliance/FrameworkCards';
-import { ResourceDrawer } from '../components/compliance/ResourceDrawer';
+import {
+  controlDetailHref,
+  evaluationDetailHref,
+  resourceDetailHref,
+} from '../components/compliance/detailShared';
 import { DataTable, DataTableColumn, SortState } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
@@ -117,27 +119,18 @@ function CompliancePage() {
   const sort = parsedSort || TAB_DEFAULT_SORT[tab];
   const order = parseOrder(searchParams, defaultOrder(tab));
 
-  const [openControl, setOpenControl] = useState<{ id: string; scope: string } | null>(null);
-  const [openResource, setOpenResource] = useState<{ id: string; scope: string } | null>(null);
-  const [openEvaluationState, setOpenEvaluationState] = useState<{ evaluation: Evaluation; scope: string } | null>(
-    null
-  );
+  const updateParams = (updates: Record<string, string | string[] | null | undefined>, resetPage = true) => {
+    const next = updateSearchParams(searchParams, {
+      ...updates,
+      ...(resetPage ? { offset: null } : {}),
+    });
+    setSearchParams(next, { replace: true });
+  };
 
-  const updateParams = useCallback(
-    (updates: Record<string, string | string[] | null | undefined>, resetPage = true) => {
-      const next = updateSearchParams(searchParams, {
-        ...updates,
-        ...(resetPage ? { offset: null } : {}),
-      });
-      setSearchParams(next, { replace: true });
-    },
-    [searchParams, setSearchParams]
-  );
-
-  const resetPage = useCallback(() => {
+  const resetPage = () => {
     const next = updateSearchParams(searchParams, { offset: null });
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  };
 
   const namespaceParam = namespaces.length ? namespaces : undefined;
   const kindParam = kinds.length ? kinds : undefined;
@@ -287,12 +280,6 @@ function CompliancePage() {
     reportConflict
   );
 
-  const drawerScopeKey = `${scopeKey}|${framework}`;
-  const openControlId = openControl && openControl.scope === drawerScopeKey ? openControl.id : null;
-  const openResourceId = openResource && openResource.scope === drawerScopeKey ? openResource.id : null;
-  const openEvaluation =
-    openEvaluationState && openEvaluationState.scope === drawerScopeKey ? openEvaluationState.evaluation : null;
-
   const activeTableFilters = useMemo(() => {
     const values: string[] = [];
     if (search) {
@@ -330,12 +317,11 @@ function CompliancePage() {
     updateParams({ severity: next });
   };
 
-  const baseDrawerParams: Record<string, string | string[] | undefined> = {
-    namespace: namespaceParam,
-    kind: kindParam,
+  const detailScope = {
+    namespace: namespaces,
+    kind: kinds,
     framework: framework || undefined,
   };
-  const drawerRevision = meta?.revision || '';
   const currentPage = data ? data.page : null;
   const sortState: SortState = { field: sort, order };
   const contentReady = Boolean(meta && (summary || data)) && !conflictStopped;
@@ -354,16 +340,9 @@ function CompliancePage() {
       header: 'ID',
       sortKey: 'id',
       render: (row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          fill="text"
-          aria-label={`Open control ${row.id}`}
-          onClick={() => setOpenControl({ id: row.id, scope: drawerScopeKey })}
-        >
+        <a className={styles.link} href={controlDetailHref(row.id, detailScope)}>
           {row.id}
-        </Button>
+        </a>
       ),
     },
     { key: 'name', header: 'Control', sortKey: 'name', render: (row) => row.name },
@@ -403,16 +382,9 @@ function CompliancePage() {
       header: 'Name',
       sortKey: 'name',
       render: (row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          fill="text"
-          aria-label={`Open resource ${resourcesLabel(row.target.kind, row.target.namespace, row.target.name)}`}
-          onClick={() => setOpenResource({ id: row.id, scope: drawerScopeKey })}
-        >
+        <a className={styles.link} href={resourceDetailHref(row.id, detailScope)}>
           {row.target.name}
-        </Button>
+        </a>
       ),
     },
     {
@@ -466,23 +438,23 @@ function CompliancePage() {
       header: 'Control',
       sortKey: 'controlId',
       render: (row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          fill="text"
-          aria-label={`Open control ${row.controlId}`}
-          onClick={() => setOpenControl({ id: row.controlId, scope: drawerScopeKey })}
-        >
+        <a className={styles.link} href={controlDetailHref(row.controlId, detailScope)}>
           {row.controlId}
-        </Button>
+        </a>
       ),
     },
     {
       key: 'resource',
       header: 'Resource',
       sortKey: 'resource',
-      render: (row) => resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name),
+      render: (row) =>
+        row.resource.id ? (
+          <a className={styles.link} href={resourceDetailHref(row.resource.id, detailScope)}>
+            {resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name)}
+          </a>
+        ) : (
+          resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name)
+        ),
     },
     { key: 'status', header: 'Status', sortKey: 'status', render: (row) => row.status },
     {
@@ -509,15 +481,13 @@ function CompliancePage() {
       key: 'action',
       header: 'Evidence',
       render: (row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
+        <a
+          className={styles.link}
+          href={evaluationDetailHref(row.id, detailScope)}
           aria-label={`View evidence for ${row.id}`}
-          onClick={() => setOpenEvaluationState({ evaluation: row, scope: drawerScopeKey })}
         >
           View evidence
-        </Button>
+        </a>
       ),
     },
   ];
@@ -731,33 +701,6 @@ function CompliancePage() {
         ) : null}
       </div>
 
-      {openControlId && drawerRevision ? (
-        <ControlDrawer
-          controlId={openControlId}
-          revision={drawerRevision}
-          baseParams={baseDrawerParams}
-          onClose={() => setOpenControl(null)}
-          onConflict={reportConflict}
-        />
-      ) : null}
-      {openResourceId && drawerRevision ? (
-        <ResourceDrawer
-          resourceId={openResourceId}
-          revision={drawerRevision}
-          baseParams={baseDrawerParams}
-          onClose={() => setOpenResource(null)}
-          onConflict={reportConflict}
-        />
-      ) : null}
-      {openEvaluation && drawerRevision ? (
-        <EvidenceDrawer
-          evaluation={openEvaluation}
-          revision={drawerRevision}
-          baseParams={baseDrawerParams}
-          onClose={() => setOpenEvaluationState(null)}
-          onConflict={reportConflict}
-        />
-      ) : null}
     </PluginPage>
   );
 }
@@ -839,6 +782,20 @@ const getStyles = (theme: GrafanaTheme2) => ({
     border-radius: ${theme.shape.radius.default};
     padding: ${theme.spacing(0.5)};
     font: inherit;
+  `,
+  link: css`
+    color: ${theme.colors.primary.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: 2px;
+    }
   `,
   countsText: css`
     display: inline-block;

@@ -163,7 +163,7 @@ describe('CompliancePage', () => {
     expect(summaryCalls).toBe(1);
   });
 
-  test('shows withheld evidence state message and does not fetch evidence when state is withheld', async () => {
+  test('links evaluations to a dedicated evidence page without fetching evidence on the list', async () => {
     const evaluation = {
       ...makeEvaluationPage(complianceMeta()).items[0],
       evidenceState: 'withheld' as const,
@@ -190,11 +190,71 @@ describe('CompliancePage', () => {
     renderPage('/compliance?tab=evaluations');
     await screen.findByText('C-0057');
 
-    fireEvent.click(screen.getByRole('button', { name: /View evidence for eval-1/i }));
-
-    expect(await screen.findByRole('heading', { name: /Evidence for evaluation eval-1/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/Details withheld/i).length).toBeGreaterThanOrEqual(1);
+    const evidenceLink = screen.getByRole('link', { name: /View evidence for eval-1/i });
+    expect(evidenceLink).toHaveAttribute(
+      'href',
+      '/a/kubescape-security-app/compliance/evaluations/eval-1'
+    );
     const evidenceCalls = parsedCalls(mock).filter((entry) => entry.url.pathname.includes('/evidence'));
     expect(evidenceCalls.length).toBe(0);
+  });
+
+  test('links controls and resources to dedicated detail pages with the selected scope', async () => {
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/summary')) {
+        return { data: makeComplianceSummaryResponse(makeComplianceSummary(), complianceMeta()) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/frameworks')) {
+        return { data: makeFrameworkPage(complianceMeta()) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/controls')) {
+        return { data: makeControlPage(complianceMeta()) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/resources')) {
+        return {
+          data: {
+            meta: complianceMeta(),
+            total: 1,
+            limit: 50,
+            offset: 0,
+            items: [
+              {
+                id: 'res-1',
+                target: {
+                  id: 'res-1',
+                  kind: 'Deployment',
+                  namespace: 'shop',
+                  name: 'frontend',
+                  apiGroup: 'apps',
+                  apiVersion: 'v1',
+                },
+                status: 'failed',
+                controls: { passed: 8, failed: 2, skipped: 0, excepted: 0, other: 0, total: 10 },
+                failedBySeverity: { critical: 0, high: 2, medium: 0, low: 0, negligible: 0, unknown: 0 },
+                observedPassPercent: 80,
+                lastScanAt: '2026-12-22T11:45:00Z',
+                evidenceState: 'ready',
+              },
+            ],
+          },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    renderPage('/compliance?tab=controls&namespace=shop&framework=nsaframework');
+    expect(await screen.findByRole('link', { name: 'C-0057' })).toHaveAttribute(
+      'href',
+      '/a/kubescape-security-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Resources' }));
+    expect(await screen.findByRole('link', { name: 'frontend' })).toHaveAttribute(
+      'href',
+      '/a/kubescape-security-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
+    );
   });
 });

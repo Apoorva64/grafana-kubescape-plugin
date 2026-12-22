@@ -7,8 +7,8 @@ The implementation contract is [`docs/SPEC.md`](docs/SPEC.md) Revision 3.0 and [
 ## Highlights
 
 - **Overview** — default page combining vulnerability statistics (advisory/finding/workload totals, severity/fix charts, coverage) and compliance statistics (observed score, failed evaluations, evidence completeness) with shared namespace/kind scope.
-- **Vulnerabilities** — a separate page for advisory/workload/image/namespace/diagnostics tables and lazy details: unique advisories, package variants, distinct image findings, container exposures, affected images/workloads, six severities (`Critical`, `High`, `Medium`, `Low`, `Negligible`, `Unknown`), CVSS display rules, fix availability, nullable per-exposure relevance, coverage and diagnostics.
-- **Compliance** — the pinned 11-framework / 295-control catalog, equal-weight per-control observed score, fully-passed controls, failed evaluations by severity, failed resources, evidence states and sanitized WCS rule-path evidence with reviewed catalog guidance. `upstreamComplianceScore` is always `null`.
+- **Vulnerabilities** — a separate page for advisory/workload/image/namespace/diagnostics tables with dedicated drill-down detail pages and inverse views: unique advisories, package variants, distinct image findings, container exposures, affected images/workloads, six severities (`Critical`, `High`, `Medium`, `Low`, `Negligible`, `Unknown`), CVSS display rules, fix availability, nullable per-exposure relevance, coverage and diagnostics.
+- **Compliance** — the pinned 11-framework / 295-control catalog, equal-weight per-control observed score, fully-passed controls, failed evaluations by severity, failed resources, evidence states, sanitized WCS rule-path evidence with reviewed catalog guidance, and dedicated control/resource/evaluation detail pages with inverse evaluation links. `upstreamComplianceScore` is always `null`.
 - **Server-side authorization** — Grafana identity is checked against the provisioned deployment profile before any projection. Namespaces are intersected (`ceiling ∩ grant ∩ requested`), cluster scope and operator actions require explicit grants, and hidden records do not affect totals, filter choices, warnings or revision tokens.
 - **Bounded reconciliation** — metadata LIST polling, per-object UID/resourceVersion comparison, detail GETs only for new/changed/referenced objects, shared token-bucket rate limit, bounded workers and concurrency, size/time limits and retry/410/429 handling.
 - **Truthful states** — `ready`, `partial`, `empty`, `stale`, `initializing`, `sync_unavailable`, `source_access_denied` and `invalid_config` are distinct. Null measured counts are never rendered as zero, and old scans are separated from collector freshness.
@@ -30,7 +30,7 @@ The implementation contract is [`docs/SPEC.md`](docs/SPEC.md) Revision 3.0 and [
 | `pkg/api` | OpenAPI DTOs and `/v1` HTTP handler, validation, error shapes, operator routes |
 | `pkg/plugin` | Grafana SDK lifecycle, profile loading/rotation, health, identity extraction, `/v1` adapter |
 | `pkg/telemetry` | `kubescape_plugin_*` bounded-label Prometheus metrics |
-| `src/` | React/TypeScript pages, API client, charts with text equivalents, drawers and tests |
+| `src/` | React/TypeScript pages, API client, charts with text equivalents, dedicated detail views and tests |
 | `deploy/` | Example deployment profile and minimal read-only RBAC |
 | `scripts/` | Deterministic catalog and Storage base-type generators |
 
@@ -99,7 +99,10 @@ Both generators are deterministic for identical input. Do not edit generated fil
    - `/a/kubescape-security-app/vulnerabilities/workloads/{id}` (dedicated workload details with Containers, Images, CVEs, Findings and Exposures)
    - `/a/kubescape-security-app/vulnerabilities/namespaces/{name}` (dedicated namespace details with CVEs, Workloads, Images and Diagnostics)
    - `/a/kubescape-security-app/vulnerabilities/diagnostics/{id}` (dedicated diagnostic record view)
-   - `/a/kubescape-security-app/compliance`
+   - `/a/kubescape-security-app/compliance` (statistics, framework cards and Controls/Resources/Evaluations tables)
+   - `/a/kubescape-security-app/compliance/controls/{id}` (dedicated control details with an inverse Evaluations view)
+   - `/a/kubescape-security-app/compliance/resources/{id}` (dedicated resource details with related targets and an inverse Evaluations view)
+   - `/a/kubescape-security-app/compliance/evaluations/{id}` (dedicated evaluation details with sanitized evidence records)
    - `/plugins/kubescape-security-app` (configuration)
 
 Configuration `jsonData` accepts only `{"clusterName":"..."}` (optional plain-text label up to 80 characters). Legacy connection fields, uploads, paths, executable credentials and unknown settings are rejected.
@@ -210,4 +213,4 @@ There is no persistent store to migrate. On regression, disable the app route/pl
 
 The repository includes unit and fixture tests covering the required matrix areas: domain counting/fix/CVSS/normalization, vulnerability and compliance projection/filter/sort/pagination/revision, authorization and profile rejection, mounted kubeconfig security, bounded Storage decoding (truncation/partial/oversized), metadata pagination/410/loop handling, clean-pass zero detail GETs, failed GET retry, required-source denial/stale expiry, revision conflicts, sanitized evidence and API error contracts. Use the standard commands in **Build and test** for local verification.
 
-A live check was also run against Grafana 13.2.0 with the plugin loaded as an unsigned local build, Kubernetes 1.31.1, and Kubescape Storage v0.0.451 using `mounted-kubeconfig`. Confirmed: plugin discovery/registration, `/v1/status` health/connectivity (bounded discovery), vulnerability and compliance summaries with catalog revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb`, every `/v1` list/detail/operator route returning contract-shaped JSON or documented nullable fields, server-side severity filtering, lazy CVE expansion with child requests, control detail drawer, accessible chart text tables, and no external network requests from report rendering. Live deployment results should always be recorded with the actual Grafana/Storage/cluster versions used.
+A live check was also run against Grafana 13.2.0 with the plugin loaded as an unsigned local build, Kubernetes 1.31.1, and Kubescape Storage v0.0.451 using `mounted-kubeconfig`. Confirmed: plugin discovery/registration, `/v1/status` health/connectivity (bounded discovery), vulnerability and compliance summaries with catalog revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb`, every `/v1` list/detail/operator route returning contract-shaped JSON or documented nullable fields, server-side severity filtering, dedicated vulnerability and compliance detail pages with inverse views, accessible chart text tables, and no external network requests from report rendering. Live deployment results should always be recorded with the actual Grafana/Storage/cluster versions used.
