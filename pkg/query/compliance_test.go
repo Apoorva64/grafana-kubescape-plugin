@@ -17,7 +17,6 @@ func testCatalogView(ids ...string) domain.CatalogView {
 		AllControls: append([]string(nil), ids...),
 	}
 	controls := map[string]string{}
-	ctlList := make([]domain.ControlDefinition, 0, len(ids))
 	for _, id := range ids {
 		name := "Control " + id
 		controls[id] = name
@@ -26,21 +25,11 @@ func testCatalogView(ids ...string) domain.CatalogView {
 			Remediation: "Reviewed remediation for " + id, References: []string{"https://kubernetes.io/docs/"},
 			FrameworkIDs: []string{"framework-a"},
 		}
-		ctlList = append(ctlList, v.Controls[id])
 	}
 	v.Frameworks = []domain.FrameworkDefinition{{
 		ID: "framework-a", Name: "Framework A", Controls: append([]string(nil), ids...), ControlNames: controls,
 	}}
 	return v
-}
-
-func compSummary(key, ns, kind, group, version, name, ctrlID, status, severity string, scan time.Time) domain.ComplianceSummaryRecord {
-	return domain.ComplianceSummaryRecord{
-		Key: key, UID: "uid-" + key, RV: "1", StorageNamespace: ns, Name: key,
-		TargetKind: kind, TargetAPIGroup: group, TargetAPIVersion: version,
-		TargetNamespace: ns, TargetName: name, ScanTime: &scan, SpecValid: true,
-		Controls: []domain.RawControlEvaluation{{ControlID: ctrlID, Severity: severity, Status: status}},
-	}
 }
 
 func buildComplianceData(p *policy.Profile, summaries []domain.ComplianceSummaryRecord, scans []domain.EvidenceScanRecord, cat domain.CatalogView, disabled, forbidden bool) domain.ComplianceData {

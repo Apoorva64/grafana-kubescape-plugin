@@ -5,7 +5,6 @@ package domain
 import (
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"regexp"
 	"strings"
 	"time"
@@ -141,11 +140,6 @@ func ContentToken(prefix string, parts ...string) string {
 		h.Write([]byte{0})
 	}
 	return prefix + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:24])
-}
-
-func shortHash(key string) string {
-	sum := sha256.Sum256([]byte(key))
-	return hex.EncodeToString(sum[:16])
 }
 
 func TimePtr(t time.Time) *time.Time {

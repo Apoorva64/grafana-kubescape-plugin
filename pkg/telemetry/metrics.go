@@ -10,8 +10,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
-const prefix = "kubescape_plugin_"
-
 var (
 	SyncTotal = promauto.NewCounterVec(prometheus.CounterOpts{
 		Namespace: "kubescape", Subsystem: "plugin", Name: "sync_total", Help: "Reconciliation passes by domain and result.",

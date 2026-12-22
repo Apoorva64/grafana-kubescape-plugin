@@ -13,17 +13,23 @@ jobs:
   release:
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: grafana/plugin-actions/build-plugin@build-plugin/v2.0.0
-        # Uncomment to enable plugin signing
-        # (For more info on how to generate the access policy token see https://grafana.com/developers/plugin-tools/publish-a-plugin/sign-a-plugin#generate-an-access-policy-token)
-        #with:
-        # Make sure to save the token in your repository secrets
-        #policy_token: $
-        # Usage of GRAFANA_API_KEY is deprecated, prefer `policy_token` option above
-        #grafana_token: $
+      - uses: grafana/plugin-actions/build-plugin@build-plugin/v2.0.3
+        with:
+          go-version: '1.27.x'
+          node-version: '26.4.0'
+          attestation: true
+          # Public plugins: enable signing only after Grafana approves the plugin
+          # and assigns a signature level.
+          # policy_token: ${{ secrets.GRAFANA_ACCESS_POLICY_TOKEN }}
+          #
+          # Private/self-hosted plugins: enable both the token and root URLs now.
+          # policy_token: ${{ secrets.GRAFANA_ACCESS_POLICY_TOKEN }}
+          # sign_root_urls: https://grafana.example.com

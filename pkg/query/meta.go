@@ -1,7 +1,6 @@
 package query
 
 import (
-	"sort"
 	"strings"
 	"time"
 
@@ -18,21 +17,11 @@ func formatTime(t *time.Time) *string {
 	return &s
 }
 
-func (e *Engine) opsSnapshot() (*store.Ops, store.DomainOps, *Error) {
-	ops := e.Store.Ops()
-	if ops == nil {
-		return nil, store.DomainOps{}, ErrInitializing()
-	}
-	return ops, store.DomainOps{}, nil
-}
-
 type domainRead struct {
 	ops               *store.Ops
 	domainOps         store.DomainOps
 	now               time.Time
 	stale             bool
-	accessDenied      bool
-	unavailable       bool
 	refreshing        bool
 	lastSyncAt        *time.Time
 	lastAttemptAt     *time.Time
@@ -266,15 +255,6 @@ func buildMeta(domainName string, scope *policy.Scope, revision string, catalogR
 		GeneratedAt:       now.UTC().Format(time.RFC3339Nano),
 		Warnings:          capWarnings(warnings),
 	}
-}
-
-func sortedSeverityKeys(counts map[string]int) []string {
-	keys := make([]string, 0, len(counts))
-	for k := range counts {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 func caseFold(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

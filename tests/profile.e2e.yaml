@@ -1,0 +1,34 @@
+# Test-only deployment profile for CI/e2e. Uses an unreachable dummy kubeconfig
+# so the plugin starts and serves empty/initializing states without a cluster.
+profileId: e2e-test
+clusterId: e2e-cluster
+appId: kubescape-security-app
+grafanaNamespace: default
+connectionMode: mounted-kubeconfig
+kubescapeNamespace: kubescape
+displayName: E2E Test Cluster
+credential:
+  kubeconfigPath: /etc/kubescape-kube/config
+  context: e2e
+  allowedRoot: /etc/kubescape-kube
+policyGeneration: "1"
+namespaceCeiling:
+  - default
+  - shop
+  - kubescape
+bindings:
+  - role: Admin
+    namespaces:
+      - default
+      - shop
+      - kubescape
+    clusterScoped: true
+    unrestricted: true
+    operate: true
+  - role: Viewer
+    namespaces:
+      - shop
+    clusterScoped: false
+    unrestricted: false
+    operate: false
+evidenceMode: disabled

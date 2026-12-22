@@ -163,16 +163,16 @@ func EvaluateSingleFix(stateRaw string, versions []string) (*bool, string, []str
 	cleanVersions, truncated := DedupeVersions(versions)
 	hasVersions := len(cleanVersions) > 0
 	var available bool
-	switch {
-	case state == "fixed":
+	switch state {
+	case "fixed":
 		// A recognized fixed state is available. A non-empty fixed-version list agrees.
 		available = true
-	case state == "not-fixed" || state == "wont-fix":
+	case "not-fixed", "wont-fix":
 		if hasVersions {
 			return nil, state, cleanVersions, truncated // contradictory evidence -> unknown
 		}
 		available = false
-	case state == "":
+	case "":
 		if hasVersions {
 			available = true
 		} else {
@@ -408,16 +408,6 @@ func SafeRuleName(raw string) (string, bool) {
 		return "", false
 	}
 	return s, true
-}
-
-func clampCount(n, max int) int {
-	if n < 0 {
-		return 0
-	}
-	if n > max {
-		return max
-	}
-	return n
 }
 
 func fixEvidenceSortKey(e FixEvidence) string {

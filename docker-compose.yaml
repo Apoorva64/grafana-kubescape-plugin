@@ -12,3 +12,5 @@ services:
     volumes: !override
       - ./dist:/var/lib/grafana/plugins/kubescape-security-app
       - ./provisioning:/etc/grafana/provisioning
+      - ./tests/profile.e2e.yaml:/etc/kubescape-security-app/profile.yaml:ro
+      - ./tests/kubeconfig.e2e.yaml:/etc/kubescape-kube/config:ro

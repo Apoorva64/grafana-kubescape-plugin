@@ -79,7 +79,7 @@ func fromMetaTime(t metav1.Time) *time.Time {
 	if t.IsZero() {
 		return nil
 	}
-	u := t.Time.UTC()
+	u := t.UTC()
 	if u.After(time.Now().Add(futureSkew)) {
 		return nil
 	}

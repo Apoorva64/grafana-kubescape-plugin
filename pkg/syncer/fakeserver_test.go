@@ -102,16 +102,6 @@ func (f *fakeStorage) put(resource, ns, name string, o *fakeObj) {
 	f.objects[resource][key] = o
 }
 
-func (f *fakeStorage) delete(resource, ns, name string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	key := name
-	if ns != "" {
-		key = ns + "/" + name
-	}
-	delete(f.objects[resource], key)
-}
-
 func (f *fakeStorage) bump(resource, ns, name, rv string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -154,7 +154,7 @@ func buildRuntime(profile *policy.Profile) (*runtime, error) {
 	}
 	client, err := kubescape.NewClient(cfg, profile.Limits)
 	if err != nil {
-		return nil, errors.New("Kubernetes client configuration is invalid")
+		return nil, errors.New("kubernetes client configuration is invalid")
 	}
 	cat, err := catalog.Load()
 	if err != nil {

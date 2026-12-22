@@ -94,7 +94,7 @@ func NewClient(cfg *rest.Config, limits policy.LimitsConfig) (*Client, error) {
 	if err != nil || u.Host == "" {
 		return nil, &APIError{Kind: ErrKindInvalidConfig, Code: "api_origin_invalid"}
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
+	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
 		return nil, &APIError{Kind: ErrKindInvalidConfig, Code: "api_origin_requires_https"}
 	}
 	return NewClientWithHTTP(strings.TrimRight(u.String(), "/"), hc, limits), nil
@@ -156,8 +156,8 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 			telemetry.MarkThrottled(resource)
 		}
 		ae := classError(resp.StatusCode, resp.Header, resource)
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		resp.Body.Close()
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		_ = resp.Body.Close()
 		cancel()
 		return nil, nil, nil, ae
 	}
@@ -185,7 +185,7 @@ func (c *Client) Discover(ctx context.Context) (*Discovery, error) {
 		return nil, err
 	}
 	defer cancel()
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var payload struct {
 		Kind      string `json:"kind"`
 		Resources []struct {
@@ -236,7 +236,7 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 		return nil, err
 	}
 	defer cancel()
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	defer func() { telemetry.AddDecodedBytes(string(spec.Source), "list", lr.used) }()
 
 	dec := json.NewDecoder(lr)
@@ -334,7 +334,7 @@ func (c *Client) GetObject(ctx context.Context, spec ResourceSpec, namespace, na
 		return nil, err
 	}
 	defer cancel()
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	defer func() { telemetry.AddDecodedBytes(string(spec.Source), "get", lr.used) }()
 	obj, err := DecodeEnvelope(lr, spec)
 	if err != nil {

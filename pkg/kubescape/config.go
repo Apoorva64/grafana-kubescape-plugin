@@ -2,7 +2,6 @@ package kubescape
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/url"
@@ -127,7 +126,8 @@ func validateCluster(c *clientcmdapi.Cluster, p *policy.Profile) error {
 		return &APIError{Kind: ErrKindInvalidConfig, Code: "kubeconfig_server_invalid"}
 	}
 	if u.Scheme != "https" {
-		if !(p.ConnectionMode == policy.ConnectionDevLocal && u.Scheme == "http" && isLoopback(u.Hostname())) {
+		devLocalLoopback := p.ConnectionMode == policy.ConnectionDevLocal && u.Scheme == "http" && isLoopback(u.Hostname())
+		if !devLocalLoopback {
 			return &APIError{Kind: ErrKindInvalidConfig, Code: "kubeconfig_server_requires_https"}
 		}
 	}
@@ -212,7 +212,7 @@ func readBoundedFile(path string, max int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -249,8 +249,4 @@ func isLoopback(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
-}
-
-func invalidConfig(format string, args ...any) error {
-	return &APIError{Kind: ErrKindInvalidConfig, Code: "invalid_config", Resource: fmt.Sprintf(format, args...)}
 }

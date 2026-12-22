@@ -2,17 +2,12 @@ package syncer
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/kubescape"
-	"github.com/myorg/backend/pkg/policy"
 )
 
 const decoderGeneration = "kubescape-storage-v0.0.451-adapter-1"
@@ -72,16 +67,6 @@ func (sc *sourceCache) needsGet(key string, e *entry) bool {
 		return false
 	}
 	return sc.needed == nil || sc.needed[key]
-}
-
-func (sc *sourceCache) loadedCount() int {
-	n := 0
-	for _, e := range sc.entries {
-		if e.loaded && e.failureCode == "" {
-			n++
-		}
-	}
-	return n
 }
 
 type listInventory struct {
@@ -148,10 +133,6 @@ func (s *Syncer) enumerate(ctx context.Context, spec kubescape.ResourceSpec) (*l
 		})
 		return &listInventory{items: ordered, byKey: byKey, at: s.now().UTC()}, nil
 	}
-}
-
-func (e *entry) desiredFPFor(m kubescape.ObjectMetadata) string {
-	return m.Fingerprint() + "|" + decoderGeneration
 }
 
 // applyInventory diffs a complete inventory into the cache without inferring
@@ -320,6 +301,7 @@ func (s *Syncer) fetchOne(ctx context.Context, spec kubescape.ResourceSpec, job 
 	}
 	e := job.entry
 	var lastErr error
+retryLoop:
 	for attempt := 0; attempt < 3; attempt++ {
 		obj, err := s.client.GetObject(ctx, spec, e.meta.Namespace, e.meta.Name, e.meta.UID, e.meta.RV)
 		if err == nil {
@@ -342,7 +324,7 @@ func (s *Syncer) fetchOne(ctx context.Context, spec kubescape.ResourceSpec, job 
 		case <-ctx.Done():
 			t.Stop()
 			lastErr = ctx.Err()
-			break
+			break retryLoop
 		case <-t.C:
 		}
 		if ctx.Err() != nil {
@@ -390,78 +372,3 @@ func contributionFromObject(obj *kubescape.Object) any {
 	}
 	return nil
 }
-
-// refsFromSummaries returns report keys referenced by loaded summaries.
-func refsFromSummaries(summaries []domain.SummaryRecord, reportEntries map[string]*entry, operatorNS string) (referenced map[string]bool, missing []string) {
-	referenced = map[string]bool{}
-	byName := map[string]string{}
-	for key, e := range reportEntries {
-		byName[e.meta.Namespace+"/"+e.meta.Name] = key
-	}
-	resolve := func(ref domain.Reference, storageNS string) (string, bool) {
-		if ref.Name == "" {
-			return "", false
-		}
-		if _, ok := domain.ValidReportReferenceKind(ref.Kind); !ok {
-			return "", false
-		}
-		ns := strings.TrimSpace(ref.Namespace)
-		if ns == "" {
-			ns = storageNS
-		}
-		if key, ok := byName[ns+"/"+ref.Name]; ok {
-			return key, true
-		}
-		if operatorNS != "" && ns != operatorNS {
-			if key, ok := byName[operatorNS+"/"+ref.Name]; ok {
-				return key, true
-			}
-		}
-		return "", false
-	}
-	for _, s := range summaries {
-		for _, ref := range []domain.Reference{s.RefAll, s.RefRelevant} {
-			if ref.Empty() || ref.Name == "" {
-				continue
-			}
-			if _, ok := domain.ValidReportReferenceKind(ref.Kind); !ok {
-				continue
-			}
-			key, ok := resolve(ref, s.StorageNamespace)
-			if !ok {
-				ns := strings.TrimSpace(ref.Namespace)
-				if ns == "" {
-					ns = s.StorageNamespace
-				}
-				if _, ok2 := byName[ns+"/"+ref.Name]; !ok2 {
-					if operatorNS != "" && ns != operatorNS {
-						if _, ok3 := byName[operatorNS+"/"+ref.Name]; !ok3 {
-							missing = append(missing, ns+"/"+ref.Name)
-						}
-					} else {
-						missing = append(missing, ns+"/"+ref.Name)
-					}
-				}
-				continue
-			}
-			referenced[key] = true
-		}
-	}
-	sort.Strings(missing)
-	return referenced, missing
-}
-
-func canonicalJSONKey(v any) string {
-	raw, _ := json.Marshal(v)
-	return string(raw)
-}
-
-func boundedWarningCount(n int) *int {
-	if n < 0 {
-		n = 0
-	}
-	return &n
-}
-
-var _ = fmt.Sprintf
-var _ = policy.PluginID

@@ -20,9 +20,36 @@
       "small": "img/logo.svg",
       "large": "img/logo.svg"
     },
-    "screenshots": [],
+    "screenshots": [
+      {
+        "name": "Overview",
+        "path": "img/screenshot-overview.png"
+      },
+      {
+        "name": "Vulnerabilities",
+        "path": "img/screenshot-vulnerabilities.png"
+      },
+      {
+        "name": "Compliance",
+        "path": "img/screenshot-compliance.png"
+      }
+    ],
     "version": "%VERSION%",
-    "updated": "%TODAY%"
+    "updated": "%TODAY%",
+    "links": [
+      {
+        "name": "repository",
+        "url": "https://github.com/Apoorva64/grafana-kubescape-plugin"
+      },
+      {
+        "name": "license",
+        "url": "https://github.com/Apoorva64/grafana-kubescape-plugin/blob/main/LICENSE"
+      },
+      {
+        "name": "raise issue",
+        "url": "https://github.com/Apoorva64/grafana-kubescape-plugin/issues"
+      }
+    ]
   },
   "includes": [
     {

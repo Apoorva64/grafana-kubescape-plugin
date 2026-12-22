@@ -13,12 +13,6 @@ import (
 
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-var repeatedKeys = map[string]bool{
-	"namespace": true,
-	"kind":      true,
-	"severity":  true,
-}
-
 // Params is the validated union of query parameters. Route handlers reject
 // unknown keys before parsing, and route methods validate route-specific
 // enums and required parameters.

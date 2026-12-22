@@ -366,9 +366,6 @@ func validateKubeconfigMount(c CredentialProfile) error {
 	if err != nil || !info.Mode().IsRegular() {
 		return errors.New("credential file is unavailable")
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		// Not strictly forbidden on Kubernetes projected volumes; do not reject.
-	}
 	return nil
 }
 

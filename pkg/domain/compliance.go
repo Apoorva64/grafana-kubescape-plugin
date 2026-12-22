@@ -383,8 +383,7 @@ func BuildComplianceSnapshot(in ComplianceInput) ComplianceData {
 	}
 
 	type candidate struct {
-		rec  EvaluationRecord
-		conf bool
+		rec EvaluationRecord
 	}
 	cands := map[string]candidate{}
 	order := []string{}

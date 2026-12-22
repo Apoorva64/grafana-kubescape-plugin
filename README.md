@@ -15,83 +15,19 @@ The implementation contract is [`docs/SPEC.md`](docs/SPEC.md) Revision 3.0 and [
 - **Revision protocol** — opaque content tokens scoped to authorization, inventory filters and schema rules; mismatches return `409 revision_changed` without row data.
 - **Sanitized output** — raw reports, credentials, kubeconfigs, `fixPathValue`, `fixCommand`, unsanitized paths and unreviewed text never reach the browser, logs or metrics.
 
-## Repository layout
+## Development
 
-| Path | Purpose |
-|---|---|
-| `pkg/kubescape` | Read-only Storage client, discovery, typed/streaming decoders, bounded HTTP, error classification, secure kubeconfig handling |
-| `pkg/kubescape/storagev1beta1` | Generated base types from the pinned Storage v0.0.451 OpenAPI/CRD schema (`schema.json` + `types.gen.go`) |
-| `pkg/domain` | Identities, normalization, fix/CVSS/severity rules, vulnerability resolution, compliance projections and scoring |
-| `pkg/catalog` | Embedded deterministic framework catalog generated from regolibrary commit `87c3605d0c85901a734eb5ae43152c85bcaf4ecb` |
-| `pkg/policy` | Deployment profile validation, immutable scopes, action/namespace/cluster checks |
-| `pkg/syncer` | Background scheduling, writer-owned object cache, dependency planning, evidence enrichment and publication |
-| `pkg/store` | Atomic immutable snapshot and operational status publication |
-| `pkg/query` | Authorized projection, filters, grouping, sorting, pagination, revisions, summaries and detail models |
-| `pkg/api` | OpenAPI DTOs and `/v1` HTTP handler, validation, error shapes, operator routes |
-| `pkg/plugin` | Grafana SDK lifecycle, profile loading/rotation, health, identity extraction, `/v1` adapter |
-| `pkg/telemetry` | `kubescape_plugin_*` bounded-label Prometheus metrics |
-| `src/` | React/TypeScript pages, API client, charts with text equivalents, dedicated detail views and tests |
-| `deploy/` | Example deployment profile and minimal read-only RBAC |
-| `scripts/` | Deterministic catalog and Storage base-type generators |
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for repository layout, prerequisites, build/test commands, generators and end-to-end test instructions.
 
-## Prerequisites
+## Install and configure in Grafana
 
-- Grafana with app backend support. Declared **minimum 13.2.0**, reference **13.4.1**.
-- Go 1.27.x (module uses `grafana-plugin-sdk-go v0.303.3`).
-- Node 26.4.0 and npm with the checked-in lockfile (frontend development).
-- Kubernetes cluster with the Kubescape operator/storage installed and scan data present. The adapter targets Storage **v0.0.451** / JSON schemas as served by discovery.
-- A read-only Kubernetes identity for the Grafana backend pod, plus a deployment-owned profile file.
+Install the signed plugin in Grafana, then:
 
-## Build and test
+1. Mount the deployment profile at the fixed operator path `/etc/kubescape-security-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
+2. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
+3. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).
 
-### Backend
-
-```bash
-go test ./pkg/...
-go test -race ./pkg/...
-go vet ./pkg/...
-go build -o dist/gpx_backend ./pkg
-# Grafana's backend loader resolves the platform-suffixed executable name on Linux/amd64.
-cp dist/gpx_backend dist/gpx_backend_linux_amd64
-```
-
-`mage -v` is also supported by the scaffold toolchain to build plugin binaries for configured platforms. The base executable declared in `src/plugin.json` is `gpx_backend`; Grafana loads the platform-specific `gpx_backend_<os>_<arch>` binary (for example `gpx_backend_linux_amd64`).
-
-### Frontend
-
-```bash
-# Node 26.4.0 in development
-npm ci
-npm run typecheck
-npm run lint
-npm run test:ci
-npm run build
-```
-
-The webpack production build writes the frontend assets into `dist/`.
-
-### Generators (offline, no runtime downloads)
-
-```bash
-# Pinned framework/control catalog (writes pkg/catalog/frameworks.json)
-node scripts/generate-catalog.mjs --revision 87c3605d0c85901a734eb5ae43152c85bcaf4ecb
-
-# Storage v1beta1 base types from the checked-in schema snapshot
-node scripts/generate-storage-types.mjs
-# or: go generate ./pkg/kubescape/storagev1beta1
-```
-
-Both generators are deterministic for identical input. Do not edit generated files by hand.
-
-## Install in Grafana
-
-1. Build both frontend and backend. The plugin directory must contain `plugin.json`, frontend assets (`module.js` etc.) and the `gpx_backend` executable.
-2. Copy/package `dist/` as Grafana plugin ID `kubescape-security-app`:
-   - For self-hosted/unsigned development, set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=kubescape-security-app` and use a development Grafana instance.
-   - For distribution, sign the plugin through the supported Grafana signing process; do not use unsigned builds in shared production.
-3. Mount the deployment profile at the fixed operator path `/etc/kubescape-security-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
-4. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
-5. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included). If using the repository `docker-compose.yaml`, add bind mounts for the profile at `/etc/kubescape-security-app/profile.yaml` and, for mounted mode, the kubeconfig under its allowed root. The page routes are:
+The page routes are:
    - `/a/kubescape-security-app/overview` (default; vulnerability and compliance statistics)
    - `/a/kubescape-security-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)
    - `/a/kubescape-security-app/vulnerabilities/cves/{id}` (dedicated CVE details with Packages, Images, Workloads and Namespaces inverse views)
@@ -211,6 +147,6 @@ There is no persistent store to migrate. On regression, disable the app route/pl
 
 ## Verification
 
-The repository includes unit and fixture tests covering the required matrix areas: domain counting/fix/CVSS/normalization, vulnerability and compliance projection/filter/sort/pagination/revision, authorization and profile rejection, mounted kubeconfig security, bounded Storage decoding (truncation/partial/oversized), metadata pagination/410/loop handling, clean-pass zero detail GETs, failed GET retry, required-source denial/stale expiry, revision conflicts, sanitized evidence and API error contracts. Use the standard commands in **Build and test** for local verification.
+The repository includes unit and fixture tests covering the required matrix areas: domain counting/fix/CVSS/normalization, vulnerability and compliance projection/filter/sort/pagination/revision, authorization and profile rejection, mounted kubeconfig security, bounded Storage decoding (truncation/partial/oversized), metadata pagination/410/loop handling, clean-pass zero detail GETs, failed GET retry, required-source denial/stale expiry, revision conflicts, sanitized evidence and API error contracts. Use the standard commands in [`CONTRIBUTING.md`](CONTRIBUTING.md) for local verification.
 
 A live check was also run against Grafana 13.2.0 with the plugin loaded as an unsigned local build, Kubernetes 1.31.1, and Kubescape Storage v0.0.451 using `mounted-kubeconfig`. Confirmed: plugin discovery/registration, `/v1/status` health/connectivity (bounded discovery), vulnerability and compliance summaries with catalog revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb`, every `/v1` list/detail/operator route returning contract-shaped JSON or documented nullable fields, server-side severity filtering, dedicated vulnerability and compliance detail pages with inverse views, accessible chart text tables, and no external network requests from report rendering. Live deployment results should always be recorded with the actual Grafana/Storage/cluster versions used.

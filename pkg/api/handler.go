@@ -173,17 +173,6 @@ func keySet(keys ...string) map[string]bool {
 	return m
 }
 
-func mergeKeys(base map[string]bool, extra ...string) map[string]bool {
-	m := make(map[string]bool, len(base)+len(extra))
-	for k := range base {
-		m[k] = true
-	}
-	for _, k := range extra {
-		m[k] = true
-	}
-	return m
-}
-
 var (
 	baseQueryKeys  = []string{"namespace", "kind", "revision"}
 	vulnFilterKeys = []string{"severity", "fixable", "inUse", "search", "imageId", "workloadId", "advisoryId", "packageId"}

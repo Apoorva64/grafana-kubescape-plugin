@@ -18,7 +18,6 @@ import (
 )
 
 type fakeSync struct {
-	mu        bool
 	accepted  bool
 	coalesced bool
 	retry     int

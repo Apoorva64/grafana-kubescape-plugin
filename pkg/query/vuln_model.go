@@ -15,9 +15,8 @@ import (
 )
 
 type obsModel struct {
-	obs       domain.Observation
-	target    dto.Target
-	imageText string
+	obs    domain.Observation
+	target dto.Target
 }
 
 type findingModel struct {
@@ -541,8 +540,6 @@ func (b *vulnBase) omittedMatches() int {
 	return total
 }
 
-func (b *vulnBase) computedOmittedMatches() int { return b.omittedMatches() }
-
 func (b *vulnBase) warnings(cov dto.Coverage, omitted int) []dto.Warning {
 	list := baseSourceWarnings(b.snap.Warnings, b.inv)
 	if cov.Pending > 0 {
@@ -595,8 +592,6 @@ func (b *vulnBase) computeRevision() string {
 	}
 	return "rev_" + hex.EncodeToString(h.Sum(nil)[:24])
 }
-
-func (b *vulnBase) exposureForFinding(exp *exposureModel) bool { return exp != nil }
 
 func exposureMatches(exp *exposureModel, f vulnFilter) bool {
 	if f.severity != nil && !f.severity[exp.Finding.severity] {

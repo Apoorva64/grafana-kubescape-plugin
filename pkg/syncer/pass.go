@@ -189,10 +189,6 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 		}
 	}
 
-	if ctx.Err() != nil {
-		// A canceled pass may still publish an already-complete inventory if
-		// no new GET is in flight, but failed objects stay pending.
-	}
 	s.computeDomainHealth(now, attemptStart)
 	stopRefresh()
 	s.buildAndPublish(ctx, now, attemptStart, true)
@@ -902,10 +898,11 @@ func (s *Syncer) buildComplianceSnapshot(attempt time.Time, now time.Time) (*sto
 		for _, key := range sortedEntryKeys(wcs.entries) {
 			e := wcs.entries[key]
 			needed := wcs.needed == nil || wcs.needed[key]
-			if !needed && !(e.loaded && e.failureCode == "" && e.loadedFP == e.desiredFP) {
+			current := e.loaded && e.failureCode == "" && e.loadedFP == e.desiredFP
+			if !needed && !current {
 				continue
 			}
-			if e.loaded && e.failureCode == "" && e.loadedFP == e.desiredFP {
+			if current {
 				if rec, ok := e.contribution.(*domain.EvidenceScanRecord); ok && rec != nil {
 					evidence = append(evidence, *rec)
 					continue
