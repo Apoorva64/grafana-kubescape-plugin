@@ -36,7 +36,7 @@ bindings:
     clusterScoped: false
     unrestricted: false
     operate: false
-evidenceMode: sanitized # sanitized or disabled
+evidenceMode: disabled # sanitized or disabled; disabled keeps summaries and catalog guidance only
 sync:
   vmsIntervalSeconds: 60
   vmIntervalSeconds: 120

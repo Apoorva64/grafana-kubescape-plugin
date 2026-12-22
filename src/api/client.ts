@@ -392,24 +392,31 @@ export class KubescapeApiClient {
   private get<T>(path: string, params?: QueryParams, options?: RequestOptions): Promise<T> {
     const url = appendQuery(`${this.baseUrl}${path}`, params);
     const key = this.cacheKey('GET', url);
-    const cached = this.readCache(key);
-    if (cached.hit) {
-      return Promise.resolve(cached.value as T);
+    const bypassCache = Boolean(options?.noCache);
+    if (!bypassCache) {
+      const cached = this.readCache(key);
+      if (cached.hit) {
+        return Promise.resolve(cached.value as T);
+      }
     }
 
     if (options?.signal?.aborted) {
       return Promise.reject(createAbortError());
     }
 
-    const existing = this.inflight.get(key);
-    if (existing) {
-      existing.waiters += 1;
-      return this.waitForEntry<T>(existing, key, options?.signal);
+    if (!bypassCache) {
+      const existing = this.inflight.get(key);
+      if (existing) {
+        existing.waiters += 1;
+        return this.waitForEntry<T>(existing, key, options?.signal);
+      }
     }
 
     const controller = new AbortController();
     const raw = this.executeRequest<T>({ method: 'GET', path, params }, controller).then((value) => {
-      this.writeCache(key, value);
+      if (!bypassCache) {
+        this.writeCache(key, value);
+      }
       if (this.inflight.get(key)?.controller === controller) {
         this.inflight.delete(key);
       }
@@ -420,7 +427,9 @@ export class KubescapeApiClient {
     raw.catch(() => undefined);
 
     const entry: InflightEntry = { raw, controller, waiters: 1 };
-    this.inflight.set(key, entry);
+    if (!bypassCache) {
+      this.inflight.set(key, entry);
+    }
     return this.waitForEntry<T>(entry, key, options?.signal);
   }
 
@@ -793,7 +802,7 @@ export class KubescapeApiClient {
   }
 
   getSyncStatus(options?: RequestOptions): Promise<SyncStatus> {
-    return this.get('/sync', undefined, options);
+    return this.get('/sync', undefined, { ...options, noCache: true });
   }
 
   requestSync(options?: RequestOptions): Promise<SyncAccepted> {

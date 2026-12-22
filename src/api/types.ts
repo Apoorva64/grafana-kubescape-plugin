@@ -526,6 +526,8 @@ export type QueryParams = Record<string, QueryValue>;
 
 export type RequestOptions = {
   signal?: AbortSignal;
+  /** Bypass the in-memory GET cache for live operational polling. */
+  noCache?: boolean;
 };
 
 export type InventoryFilters = {
