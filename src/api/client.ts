@@ -581,21 +581,42 @@ export class KubescapeApiClient {
   }
 
   listFindings(
-    params: FindingFilters & PageParams & { revision?: Token; advisoryId?: Id; packageId?: Id } = {},
+    params: FindingFilters &
+      PageParams & {
+        revision?: Token;
+        imageId?: Id;
+        workloadId?: Id;
+        advisoryId?: Id;
+        packageId?: Id;
+      } = {},
     options?: RequestOptions
   ): Promise<FindingPage> {
     return this.get('/vulnerabilities/findings', params as QueryParams, options);
   }
 
   listExposures(
-    params: FindingFilters & PageParams & { revision?: Token; advisoryId?: Id; packageId?: Id } = {},
+    params: FindingFilters &
+      PageParams & {
+        revision?: Token;
+        imageId?: Id;
+        workloadId?: Id;
+        advisoryId?: Id;
+        packageId?: Id;
+      } = {},
     options?: RequestOptions
   ): Promise<ExposurePage> {
     return this.get('/vulnerabilities/exposures', params as QueryParams, options);
   }
 
   listNamespaces(
-    params: FindingFilters & PageParams & { revision?: Token; advisoryId?: Id; packageId?: Id } = {},
+    params: FindingFilters &
+      PageParams & {
+        revision?: Token;
+        imageId?: Id;
+        workloadId?: Id;
+        advisoryId?: Id;
+        packageId?: Id;
+      } = {},
     options?: RequestOptions
   ): Promise<NamespacePage> {
     return this.get('/vulnerabilities/namespaces', params as QueryParams, options);

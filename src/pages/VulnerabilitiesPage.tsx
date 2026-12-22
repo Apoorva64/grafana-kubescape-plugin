@@ -34,11 +34,15 @@ import { DataPagination } from '../components/common/Pagination';
 import { ScopeBar } from '../components/common/ScopeBar';
 import { StatusBanner } from '../components/common/StatusBanner';
 import { getSeverityColor } from '../components/common/severity';
-import { AdvisoryExpanded } from '../components/vulnerabilities/AdvisoryExpanded';
-import { ImageExpanded } from '../components/vulnerabilities/ImageExpanded';
 import { VulnerabilityStatsCard } from '../components/vulnerabilities/VulnerabilityStatsCard';
-import { WorkloadExpanded } from '../components/vulnerabilities/WorkloadExpanded';
-import { DrilldownContext, FixBreakdown, SeveritySummary, TargetCell } from '../components/vulnerabilities/shared';
+import {
+  cveDetailHref,
+  diagnosticDetailHref,
+  imageDetailHref,
+  namespaceDetailHref,
+  workloadDetailHref,
+} from '../components/vulnerabilities/detailShared';
+import { FixBreakdown, SeveritySummary, TargetCell } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useRevisionedData } from '../hooks/useRevisionedData';
 import { EM_DASH, formatCount, formatDateTime, shortDigest } from '../utils/format';
@@ -168,28 +172,18 @@ function VulnerabilitiesPage() {
   const sort = parsedSort || TAB_DEFAULT_SORT[sortTab];
   const order = parseOrder(searchParams, defaultSortOrder(sortTab));
 
-  const [expandedState, setExpandedState] = useState<{
-    scopeKey: string;
-    advisories: Set<string>;
-    workloads: Set<string>;
-    images: Set<string>;
-  }>(() => ({ scopeKey: '', advisories: new Set(), workloads: new Set(), images: new Set() }));
+  const updateParams = (updates: Record<string, string | string[] | null | undefined>, resetPage = true) => {
+    const next = updateSearchParams(searchParams, {
+      ...updates,
+      ...(resetPage ? { offset: null } : {}),
+    });
+    setSearchParams(next, { replace: true });
+  };
 
-  const updateParams = useCallback(
-    (updates: Record<string, string | string[] | null | undefined>, resetPage = true) => {
-      const next = updateSearchParams(searchParams, {
-        ...updates,
-        ...(resetPage ? { offset: null } : {}),
-      });
-      setSearchParams(next, { replace: true });
-    },
-    [searchParams, setSearchParams]
-  );
-
-  const resetPage = useCallback(() => {
+  const resetPage = () => {
     const next = updateSearchParams(searchParams, { offset: null });
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  };
 
   const inventoryParams = useMemo(
     () =>
@@ -317,7 +311,6 @@ function VulnerabilitiesPage() {
     conflictStopped,
     refresh,
     retry,
-    reportConflict,
   } = useRevisionedData<VulnerabilitySummary, VulnerabilitiesData>({
     scopeKey,
     summaryKey,
@@ -327,18 +320,6 @@ function VulnerabilitiesPage() {
     onConflictReset: resetPage,
   });
 
-  const drilldown: DrilldownContext | null = meta?.revision
-    ? {
-        revision: meta.revision,
-        baseParams: compactParams(findingFilters as QueryParams),
-        onConflict: reportConflict,
-      }
-    : null;
-
-  const currentExpanded =
-    expandedState.scopeKey === scopeKey
-      ? expandedState
-      : { scopeKey, advisories: new Set<string>(), workloads: new Set<string>(), images: new Set<string>() };
 
   const activeFilters = useMemo(() => {
     const values: string[] = [];
@@ -390,22 +371,8 @@ function VulnerabilitiesPage() {
     }
   };
 
-  const toggleExpanded = (field: 'advisories' | 'workloads' | 'images', id: string) => {
-    setExpandedState((previous) => {
-      const base =
-        previous.scopeKey === scopeKey
-          ? previous
-          : { scopeKey, advisories: new Set<string>(), workloads: new Set<string>(), images: new Set<string>() };
-      const nextSet = new Set(base[field]);
-      if (nextSet.has(id)) {
-        nextSet.delete(id);
-      } else {
-        nextSet.add(id);
-      }
-      return { ...base, [field]: nextSet };
-    });
-  };
 
+  const detailScope = { namespace: namespaces, kind: kinds };
   const currentPage = data && data.tab === tab ? data.page : null;
   const sortState: SortState = { field: sort, order };
 
@@ -435,7 +402,9 @@ function VulnerabilitiesPage() {
       width: '18%',
       render: (row) => (
         <div>
-          <strong className={styles.cveId}>{row.displayId}</strong>
+          <a className={styles.cveId} href={cveDetailHref(row.id, detailScope)}>
+            {row.displayId}
+          </a>
           {row.aliases.length > 0 ? <div className={styles.subtle}>Aliases: {row.aliases.join(', ')}</div> : null}
           {row.conflictingEvidence ? <div className={styles.warningText}>Conflicting evidence flagged</div> : null}
         </div>
@@ -507,7 +476,11 @@ function VulnerabilitiesPage() {
       key: 'name',
       header: 'Kind / name',
       sortKey: 'name',
-      render: (row) => <TargetCell target={row.target} />,
+      render: (row) => (
+        <a href={workloadDetailHref(row.id, detailScope)}>
+          <TargetCell target={row.target} />
+        </a>
+      ),
     },
     {
       key: 'namespace',
@@ -566,9 +539,9 @@ function VulnerabilitiesPage() {
       sortKey: 'name',
       render: (row) => (
         <div>
-          <span title={row.digest} className={styles.mono}>
+          <a title={row.digest} className={styles.mono} href={imageDetailHref(row.id, detailScope)}>
             {shortDigest(row.digest)}
-          </span>{' '}
+          </a>{' '}
           <span className={styles.inlineAction}>
             <CopyDigestButton digest={row.digest} />
           </span>
@@ -621,16 +594,9 @@ function VulnerabilitiesPage() {
       header: 'Namespace',
       sortKey: 'name',
       render: (row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          fill="text"
-          aria-label={`Filter by namespace ${row.name}`}
-          onClick={() => updateParams({ namespace: [row.name] })}
-        >
+        <a className={styles.namespaceLink} href={namespaceDetailHref(row.name, detailScope)}>
           {row.name}
-        </Button>
+        </a>
       ),
     },
     {
@@ -681,7 +647,7 @@ function VulnerabilitiesPage() {
       key: 'outcome',
       header: 'Status',
       sortKey: 'outcome',
-      render: (row) => row.outcome,
+      render: (row) => <a href={diagnosticDetailHref(row.id, detailScope)}>{row.outcome}</a>,
     },
     {
       key: 'target',
@@ -748,6 +714,8 @@ function VulnerabilitiesPage() {
           </div>
         ) : null}
 
+        <VulnerabilityStatsCard summary={summary} loading={summaryLoading} />
+
         <div className={styles.armoTabs}>
           <TabsBar>
             {TABS.map((item) => (
@@ -804,10 +772,6 @@ function VulnerabilitiesPage() {
           </span>
         </div>
 
-        {tab === 'advisories' ? (
-          <VulnerabilityStatsCard summary={summary} loading={summaryLoading} />
-        ) : null}
-
         {!contentReady ? (
           summaryLoading ? (
             <div className={styles.loading} role="status">
@@ -825,17 +789,8 @@ function VulnerabilitiesPage() {
               caption={showingCaption('CVEs', data?.tab === 'advisories' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
-              expandedRowIds={currentExpanded.advisories}
-              onToggleExpand={(row) => toggleExpanded('advisories', row.id)}
               rowLabel={(row) => row.displayId}
               loading={dataLoading}
-              renderExpanded={(row) =>
-                drilldown ? (
-                  <AdvisoryExpanded advisory={row} {...drilldown} />
-                ) : (
-                  <span className={styles.subtle}>No active revision; refresh the view.</span>
-                )
-              }
               emptyState={emptyForTab('No advisories match this scope')}
             />
             {currentPage ? (
@@ -862,17 +817,8 @@ function VulnerabilitiesPage() {
               caption={showingCaption('Workloads', data?.tab === 'workloads' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
-              expandedRowIds={currentExpanded.workloads}
-              onToggleExpand={(row) => toggleExpanded('workloads', row.id)}
               rowLabel={(row) => `${row.target.kind} ${row.target.name}`}
               loading={dataLoading}
-              renderExpanded={(row) =>
-                drilldown ? (
-                  <WorkloadExpanded workload={row} {...drilldown} />
-                ) : (
-                  <span className={styles.subtle}>No active revision; refresh the view.</span>
-                )
-              }
               emptyState={emptyForTab('No workloads match this scope')}
             />
             {currentPage ? (
@@ -899,17 +845,8 @@ function VulnerabilitiesPage() {
               caption={showingCaption('Images', data?.tab === 'images' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
-              expandedRowIds={currentExpanded.images}
-              onToggleExpand={(row) => toggleExpanded('images', row.id)}
               rowLabel={(row) => row.digest}
               loading={dataLoading}
-              renderExpanded={(row) =>
-                drilldown ? (
-                  <ImageExpanded image={row} {...drilldown} />
-                ) : (
-                  <span className={styles.subtle}>No active revision; refresh the view.</span>
-                )
-              }
               emptyState={emptyForTab('No images match this scope')}
             />
             {currentPage ? (
@@ -1141,6 +1078,21 @@ const getStyles = (theme: GrafanaTheme2) => ({
     font-size: ${theme.typography.body.fontSize};
     font-weight: ${theme.typography.fontWeightMedium};
     letter-spacing: -0.01em;
+    color: ${theme.colors.primary.text};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  `,
+  namespaceLink: css`
+    color: ${theme.colors.primary.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
   `,
   severityText: css`
     font-weight: ${theme.typography.fontWeightMedium};

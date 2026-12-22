@@ -93,7 +93,12 @@ Both generators are deterministic for identical input. Do not edit generated fil
 4. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 5. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included). If using the repository `docker-compose.yaml`, add bind mounts for the profile at `/etc/kubescape-security-app/profile.yaml` and, for mounted mode, the kubeconfig under its allowed root. The page routes are:
    - `/a/kubescape-security-app/overview` (default; vulnerability and compliance statistics)
-   - `/a/kubescape-security-app/vulnerabilities`
+   - `/a/kubescape-security-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)
+   - `/a/kubescape-security-app/vulnerabilities/cves/{id}` (dedicated CVE details with Packages, Images, Workloads and Namespaces inverse views)
+   - `/a/kubescape-security-app/vulnerabilities/images/{id}` (dedicated image details with CVEs, Workloads, Findings, Exposures and Namespaces)
+   - `/a/kubescape-security-app/vulnerabilities/workloads/{id}` (dedicated workload details with Containers, Images, CVEs, Findings and Exposures)
+   - `/a/kubescape-security-app/vulnerabilities/namespaces/{name}` (dedicated namespace details with CVEs, Workloads, Images and Diagnostics)
+   - `/a/kubescape-security-app/vulnerabilities/diagnostics/{id}` (dedicated diagnostic record view)
    - `/a/kubescape-security-app/compliance`
    - `/plugins/kubescape-security-app` (configuration)
 
