@@ -1,0 +1,344 @@
+// Package plugin wires the Grafana SDK lifecycle to the read-only Kubernetes
+// adapter, background reconciler and /v1 resource API.
+package plugin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter"
+
+	"github.com/myorg/backend/pkg/api"
+	"github.com/myorg/backend/pkg/catalog"
+	"github.com/myorg/backend/pkg/domain"
+	"github.com/myorg/backend/pkg/kubescape"
+	"github.com/myorg/backend/pkg/policy"
+	"github.com/myorg/backend/pkg/query"
+	"github.com/myorg/backend/pkg/store"
+	"github.com/myorg/backend/pkg/syncer"
+)
+
+const (
+	defaultProfilePath = "/etc/kubescape-security-app/profile.yaml"
+	profilePathEnv     = "KUBESCAPE_SECURITY_PROFILE"
+	profilePollEvery   = 15 * time.Second
+	disposeTimeout     = 5 * time.Second
+)
+
+var (
+	_ backend.CallResourceHandler   = (*App)(nil)
+	_ instancemgmt.InstanceDisposer = (*App)(nil)
+	_ backend.CheckHealthHandler    = (*App)(nil)
+)
+
+type appSettings struct {
+	ClusterName string `json:"clusterName"`
+}
+
+type runtime struct {
+	profile     *policy.Profile
+	client      *kubescape.Client
+	store       *store.Manager
+	syncer      *syncer.Syncer
+	engine      *query.Engine
+	api         *api.Handler
+	httpAdapter backend.CallResourceHandler
+}
+
+// App is one app instance (cache boundary) bound to a deployment profile.
+type App struct {
+	profilePath string
+	clusterName string
+
+	mu        sync.Mutex
+	current   atomic.Pointer[runtime]
+	configErr error
+	closed    bool
+	watchStop chan struct{}
+	watchDone chan struct{}
+}
+
+// NewApp validates deployment policy, constructs bounded transports and starts
+// background reconciliation without blocking on an initial inventory.
+func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
+	path := strings.TrimSpace(os.Getenv(profilePathEnv))
+	if path == "" {
+		path = defaultProfilePath
+	}
+	baseProfile, err := policy.LoadProfile(path)
+	if err != nil {
+		return nil, fmt.Errorf("configuration error: %w", err)
+	}
+	clusterName, err := parseAppSettings(settings.JSONData)
+	if err != nil {
+		return nil, err
+	}
+	profile := cloneProfile(baseProfile)
+	if clusterName != "" {
+		profile.DisplayName = clusterName
+	}
+	app := &App{
+		profilePath: path,
+		clusterName: clusterName,
+		watchStop:   make(chan struct{}),
+		watchDone:   make(chan struct{}),
+	}
+	rt, err := buildRuntime(profile)
+	if err != nil {
+		return nil, fmt.Errorf("configuration error: %w", err)
+	}
+	app.current.Store(rt)
+	rt.syncer.Start(context.Background())
+	go app.watchProfile()
+	return app, nil
+}
+
+func cloneProfile(p *policy.Profile) *policy.Profile {
+	if p == nil {
+		return nil
+	}
+	cp := *p
+	cp.NamespaceCeiling = append([]string(nil), p.NamespaceCeiling...)
+	cp.Bindings = append([]policy.Binding(nil), p.Bindings...)
+	for i := range cp.Bindings {
+		cp.Bindings[i].Namespaces = append([]string(nil), p.Bindings[i].Namespaces...)
+	}
+	return &cp
+}
+
+func parseAppSettings(raw json.RawMessage) (string, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return "", nil
+	}
+	var settings appSettings
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&settings); err != nil {
+		return "", errors.New("configuration error: unsupported app settings")
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return "", errors.New("configuration error: unsupported app settings")
+	}
+	name := strings.TrimSpace(settings.ClusterName)
+	if name == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(name) > 80 {
+		return "", errors.New("configuration error: clusterName exceeds 80 characters")
+	}
+	sanitized, truncated := domain.SanitizeText(name, 80)
+	if truncated || sanitized == "" || sanitized != name {
+		return "", errors.New("configuration error: clusterName contains unsupported characters")
+	}
+	return sanitized, nil
+}
+
+func buildRuntime(profile *policy.Profile) (*runtime, error) {
+	cfg, err := kubescape.BuildRESTConfig(profile)
+	if err != nil {
+		return nil, errors.New("deployment credential is unavailable or invalid")
+	}
+	client, err := kubescape.NewClient(cfg, profile.Limits)
+	if err != nil {
+		return nil, errors.New("Kubernetes client configuration is invalid")
+	}
+	cat, err := catalog.Load()
+	if err != nil {
+		client.CloseIdleConnections()
+		return nil, errors.New("embedded catalog is invalid")
+	}
+	mgr := store.NewManager()
+	sync, err := syncer.New(profile, client, cat, mgr)
+	if err != nil {
+		client.CloseIdleConnections()
+		return nil, errors.New("reconciler could not be initialized")
+	}
+	engine := query.New(profile, mgr)
+	handler := api.NewHandler(profile, engine, mgr, sync, identityFromContext)
+	handler.SetAudit(func(event, outcome string) {
+		log.DefaultLogger.Info("kubescape-security-app audit", "event", event, "outcome", outcome)
+	})
+	mux := httpNewServeMux(handler)
+	return &runtime{
+		profile: profile, client: client, store: mgr, syncer: sync,
+		engine: engine, api: handler, httpAdapter: httpadapter.New(mux),
+	}, nil
+}
+
+func identityFromContext(ctx context.Context) api.Identity {
+	pluginCtx := backend.PluginConfigFromContext(ctx)
+	user := backend.UserFromContext(ctx)
+	if user == nil {
+		user = pluginCtx.User
+	}
+	ident := api.Identity{
+		Namespace: pluginCtx.Namespace,
+		PluginID:  pluginCtx.PluginID,
+	}
+	if user != nil {
+		login := strings.TrimSpace(user.Login)
+		if login != "" && !strings.EqualFold(login, "anonymous") {
+			ident.HasUser = true
+			ident.UserLogin = login
+			ident.UserRole = strings.TrimSpace(user.Role)
+		}
+	}
+	return ident
+}
+
+func (a *App) watchProfile() {
+	defer close(a.watchDone)
+	ticker := time.NewTicker(profilePollEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-a.watchStop:
+			return
+		case <-ticker.C:
+		}
+		a.reloadIfChanged()
+	}
+}
+
+func (a *App) reloadIfChanged() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed {
+		return
+	}
+	loaded, err := policy.LoadProfile(a.profilePath)
+	if err != nil {
+		old := a.current.Swap(nil)
+		a.configErr = errors.New("configuration error: deployment policy is unavailable or invalid")
+		a.disposeRuntime(old)
+		return
+	}
+	fresh := cloneProfile(loaded)
+	if a.clusterName != "" {
+		fresh.DisplayName = a.clusterName
+	}
+	old := a.current.Load()
+	if old != nil && profilesEquivalent(old.profile, fresh) {
+		a.configErr = nil
+		return
+	}
+	rt, err := buildRuntime(fresh)
+	if err != nil {
+		old = a.current.Swap(nil)
+		a.configErr = err
+		a.disposeRuntime(old)
+		return
+	}
+	old = a.current.Swap(rt)
+	a.configErr = nil
+	rt.syncer.Start(context.Background())
+	a.disposeRuntime(old)
+}
+
+func profilesEquivalent(a, b *policy.Profile) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return bytes.Equal(x, y)
+}
+
+func (a *App) disposeRuntime(rt *runtime) {
+	if rt == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), disposeTimeout)
+	defer cancel()
+	rt.syncer.Dispose(ctx)
+	rt.client.CloseIdleConnections()
+}
+
+// CallResource dispatches /v1 requests to the active runtime and fails closed
+// when configuration or policy is unavailable.
+func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
+	rt := a.current.Load()
+	if rt == nil {
+		a.mu.Lock()
+		msg := "Configuration is invalid or unavailable."
+		if a.configErr == nil {
+			msg = "The plugin is disposed."
+		}
+		a.mu.Unlock()
+		body := []byte(`{"error":{"code":"invalid_config","message":"` + msg + `","requestId":"req-config"}}`)
+		return sender.Send(&backend.CallResourceResponse{
+			Status: 503,
+			Headers: map[string][]string{
+				"Content-Type":  {"application/json"},
+				"Cache-Control": {"no-store"},
+			},
+			Body: body,
+		})
+	}
+	return rt.httpAdapter.CallResource(ctx, req, sender)
+}
+
+// CheckHealth performs a bounded connectivity check through the SDK health
+// mechanism. Health requests may be userless; they never expose credentials,
+// paths or raw upstream errors.
+func (a *App) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	rt := a.current.Load()
+	if rt == nil {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Configuration is invalid or unavailable."}, nil
+	}
+	timeout := time.Duration(rt.profile.Limits.HealthTimeoutSeconds) * time.Second
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	hctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if _, err := rt.client.Discover(hctx); err != nil {
+		if kubescape.IsForbidden(err) {
+			return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Storage access was denied. Check the read-only credential and RBAC."}, nil
+		}
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Kubescape Storage is unreachable."}, nil
+	}
+	message := "Storage reachable."
+	if v := rt.store.Vulnerabilities(); v != nil && len(v.Data.Observations) == 0 {
+		if c := rt.store.Compliance(); c != nil && len(c.Data.Resources) == 0 {
+			message = "Storage reachable. No scan records observed."
+		}
+	}
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: message}, nil
+}
+
+// Dispose cancels new and in-flight work, drains workers with a tested
+// shutdown deadline and releases transports.
+func (a *App) Dispose() {
+	a.mu.Lock()
+	if a.closed {
+		a.mu.Unlock()
+		return
+	}
+	a.closed = true
+	select {
+	case <-a.watchStop:
+	default:
+		close(a.watchStop)
+	}
+	a.mu.Unlock()
+	<-a.watchDone
+	a.mu.Lock()
+	rt := a.current.Swap(nil)
+	a.mu.Unlock()
+	a.disposeRuntime(rt)
+}

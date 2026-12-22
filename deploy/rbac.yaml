@@ -1,0 +1,37 @@
+# Minimal read-only access for a dedicated Grafana plugin service account.
+# Adjust namespaces and resource scope to match the deployment profile.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana-kubescape-reader
+  namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: grafana-kubescape-read
+rules:
+  - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+    resources:
+      - vulnerabilitymanifestsummaries
+      - vulnerabilitymanifests
+      - workloadconfigurationscansummaries
+    verbs: ["get", "list"]
+  # Remove this rule and set evidenceMode: disabled for a summary-only profile.
+  - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+    resources:
+      - workloadconfigurationscans
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: grafana-kubescape-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: grafana-kubescape-read
+subjects:
+  - kind: ServiceAccount
+    name: grafana-kubescape-reader
+    namespace: observability

@@ -1,0 +1,14 @@
+services:
+  grafana:
+    extends:
+      file: .config/docker-compose-base.yaml
+      service: grafana
+    container_name: 'kubescape-security-app'
+    environment:
+      GF_LOG_FILTERS: plugin.kubescape-security-app:debug
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: kubescape-security-app
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      KUBESCAPE_SECURITY_PROFILE: /etc/kubescape-security-app/profile.yaml
+    volumes: !override
+      - ./dist:/var/lib/grafana/plugins/kubescape-security-app
+      - ./provisioning:/etc/grafana/provisioning

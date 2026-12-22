@@ -1,0 +1,50 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "app",
+  "name": "Kubescape Security",
+  "id": "kubescape-security-app",
+  "backend": true,
+  "executable": "gpx_backend",
+  "info": {
+    "keywords": ["app", "kubernetes", "security", "kubescape"],
+    "description": "Read-only Kubescape vulnerability and compliance views for Grafana.",
+    "author": {
+      "name": "Kubescape"
+    },
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "screenshots": [],
+    "version": "%VERSION%",
+    "updated": "%TODAY%"
+  },
+  "includes": [
+    {
+      "type": "page",
+      "name": "Vulnerabilities",
+      "path": "/a/%PLUGIN_ID%/vulnerabilities",
+      "addToNav": true,
+      "defaultNav": true
+    },
+    {
+      "type": "page",
+      "name": "Compliance",
+      "path": "/a/%PLUGIN_ID%/compliance",
+      "addToNav": true,
+      "defaultNav": false
+    },
+    {
+      "type": "page",
+      "icon": "cog",
+      "name": "Configuration",
+      "path": "/plugins/%PLUGIN_ID%",
+      "role": "Admin",
+      "addToNav": true
+    }
+  ],
+  "dependencies": {
+    "grafanaDependency": ">=13.2.0",
+    "plugins": []
+  }
+}

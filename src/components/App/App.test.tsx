@@ -1,0 +1,123 @@
+import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { AppRootProps, PluginType } from '@grafana/data';
+import { render, screen, waitFor } from '@testing-library/react';
+import { apiClient } from '../../api/client';
+import { installFetchMock } from '../../testUtils/mockFetch';
+import { makeChoicePage, makeMeta, makeVulnSummaryResponse } from '../../testUtils/fixtures';
+import App from './App';
+
+jest.mock('@grafana/runtime', () => {
+  const actual = jest.requireActual('@grafana/runtime');
+  return {
+    ...actual,
+    getBackendSrv: () => ({
+      fetch: (options: unknown) =>
+        (globalThis as unknown as { __kubescapeFetch: (opts: unknown) => unknown }).__kubescapeFetch(options),
+    }),
+  };
+});
+
+describe('Components/App', () => {
+  let props: AppRootProps;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    apiClient.clearCache();
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    props = {
+      basename: 'a/kubescape-security-app',
+      meta: {
+        id: 'kubescape-security-app',
+        name: 'Kubescape Security',
+        type: PluginType.app,
+        enabled: true,
+        jsonData: {},
+      },
+      query: {},
+      path: '',
+      onNavChanged: jest.fn(),
+    } as unknown as AppRootProps;
+  });
+
+  test('renders the vulnerabilities page by default', async () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App {...props} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Kubescape Security .* Vulnerabilities/i)).toBeInTheDocument();
+    });
+    expect(await screen.findByText(/Unique advisories/i)).toBeInTheDocument();
+  });
+
+  test('routes to the compliance page', async () => {
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/summary')) {
+        return {
+          data: {
+            meta: makeMeta({ domain: 'compliance', revision: 'comp-1', catalogRevision: 'rev-cat' }),
+            data: {
+              clusterName: 'demo',
+              selectedFramework: null,
+              score: null,
+              failedBySeverity: null,
+              observedResources: 0,
+              resourcesWithEvaluations: 0,
+              unmappedControlCount: 0,
+              evidence: { ready: 0, pending: 0, withheld: 0, unavailable: 0, disabled: 0 },
+            },
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/compliance/frameworks')) {
+        return {
+          data: {
+            meta: makeMeta({ domain: 'compliance', revision: 'comp-1' }),
+            total: 0,
+            limit: 50,
+            offset: 0,
+            items: [],
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/compliance/controls')) {
+        return {
+          data: {
+            meta: makeMeta({ domain: 'compliance', revision: 'comp-1' }),
+            total: 0,
+            limit: 50,
+            offset: 0,
+            items: [],
+          },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/compliance']}>
+        <App {...props} />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Kubescape Security .* Compliance/i)).toBeInTheDocument();
+    });
+    expect((await screen.findAllByText(/All observed controls/i)).length).toBeGreaterThanOrEqual(1);
+  });
+});

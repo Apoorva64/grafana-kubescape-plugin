@@ -1,0 +1,4226 @@
+openapi: 3.1.0
+info:
+  title: Grafana Kubescape Security App — Resource API
+  version: 1.0.0
+  description: Proposed contract for specification 3.0. Paths are relative to the Grafana plugin resource proxy.
+    Use the actual Grafana deployment subpath. Only the trusted plugin request context supplies identity. Query
+    before rendering. Omitted filters include all permitted values. Repeated values are OR within one dimension.
+    The scope and all relevant filters accompany drill-downs. Data pages use the summary revision. Operations
+    affect only the receiving replica. No route initiates a Kubescape scan.
+servers:
+- url: /api/plugins/kubescape-security-app/resources/v1
+  description: Default root deployment. Prefix with the Grafana subpath when configured.
+security:
+- grafanaSession: []
+tags:
+- name: Vulnerabilities
+- name: Compliance
+- name: Selectors
+- name: Operations
+paths:
+  /vulnerabilities/summary:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: getVulnerabilitySummary
+      summary: Read counts, severity choices and observed container coverage
+      x-required-action: read
+      responses:
+        '200':
+          description: Read counts, severity choices and observed container coverage
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VulnerabilitySummaryResponse'
+              example:
+                meta:
+                  domain: vulnerabilities
+                  revision: vulnerabilities-example-184
+                  catalogRevision: null
+                  state: ready
+                  refreshing: false
+                  scanAge: current
+                  lastScanAt: '2026-12-22T11:45:00Z'
+                  oldestScanAt: '2026-12-22T10:00:00Z'
+                  unknownScanTimes: 0
+                  lastSyncAt: '2026-12-22T12:00:00Z'
+                  lastSyncAttemptAt: '2026-12-22T11:59:57Z'
+                  generatedAt: '2026-12-22T12:00:05Z'
+                  warnings: []
+                data:
+                  clusterName: demo
+                  counts:
+                    uniqueAdvisories: 2
+                    packageVariants: 3
+                    imageFindings: 3
+                    exposures: 5
+                    affectedImages: 2
+                    affectedWorkloads: 3
+                    severity:
+                      critical: 1
+                      high: 1
+                      medium: 1
+                      low: 0
+                      negligible: 0
+                      unknown: 0
+                    fixes:
+                      available: 1
+                      unavailable: 1
+                      unknown: 1
+                  severityChoices:
+                    critical: 1
+                    high: 1
+                    medium: 1
+                    low: 0
+                    negligible: 0
+                    unknown: 0
+                  coverage:
+                    basis: observed-container-records
+                    observed: 3
+                    analyzed: 3
+                    pending: 0
+                    unsupported: 0
+                    failed: 0
+                    unresolved: 0
+                    coveragePercent: 100
+                  omittedMatches: 0
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+  /vulnerabilities/ranking:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: rankFindings
+      summary: Rank distinct groups by image finding count, highest first
+      x-required-action: read
+      responses:
+        '200':
+          description: Rank distinct groups by image finding count, highest first
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/groupBy'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+  /vulnerabilities/cves:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listAdvisories
+      summary: List one parent per primary advisory
+      x-required-action: read
+      responses:
+        '200':
+          description: List one parent per primary advisory
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvisoryPage'
+              example:
+                meta:
+                  domain: vulnerabilities
+                  revision: vulnerabilities-example-184
+                  catalogRevision: null
+                  state: ready
+                  refreshing: false
+                  scanAge: current
+                  lastScanAt: '2026-12-22T11:45:00Z'
+                  oldestScanAt: '2026-12-22T10:00:00Z'
+                  unknownScanTimes: 0
+                  lastSyncAt: '2026-12-22T12:00:00Z'
+                  lastSyncAttemptAt: '2026-12-22T11:59:57Z'
+                  generatedAt: '2026-12-22T12:00:05Z'
+                  warnings: []
+                limit: 1
+                offset: 0
+                total: 2
+                items:
+                - id: ADV-1
+                  displayId: ADV-1
+                  aliases: []
+                  severity: Critical
+                  cvss: null
+                  packageCount: 2
+                  findings: 2
+                  affectedImages: 2
+                  affectedWorkloads: 3
+                  fixes:
+                    available: 1
+                    unavailable: 0
+                    unknown: 1
+                  lastScanAt: '2026-12-22T11:45:00Z'
+                  conflictingEvidence: false
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - severity
+          - cvss
+          - id
+          - affectedImages
+          - affectedWorkloads
+          - lastScanAt
+          default: severity
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/cves/{id}:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: getAdvisory
+      summary: Read bounded advisory metadata
+      x-required-action: read
+      responses:
+        '200':
+          description: Read bounded advisory metadata
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvisoryDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/packageId'
+  /vulnerabilities/cves/{id}/packages:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listAdvisoryPackages
+      summary: Group installed package variants under a single advisory
+      x-required-action: read
+      responses:
+        '200':
+          description: Group installed package variants under a single advisory
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageVariantPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - name
+          - severity
+          - affectedImages
+          - affectedWorkloads
+          default: name
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /vulnerabilities/cves/{id}/images:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listAdvisoryImages
+      summary: List affected images for this advisory
+      x-required-action: read
+      responses:
+        '200':
+          description: List affected images for this advisory
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - findings
+          - name
+          - lastScanAt
+          default: critical
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/images:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listImages
+      summary: List visible images with scoped counts
+      x-required-action: read
+      responses:
+        '200':
+          description: List visible images with scoped counts
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - findings
+          - name
+          - lastScanAt
+          default: critical
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/images/{id}:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: getImage
+      summary: Read one image with a bounded relationship preview
+      x-required-action: read
+      responses:
+        '200':
+          description: Read one image with a bounded relationship preview
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+  /vulnerabilities/cves/{id}/workloads:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listAdvisoryWorkloads
+      summary: List affected workloads for this advisory
+      x-required-action: read
+      responses:
+        '200':
+          description: List affected workloads for this advisory
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - findings
+          - name
+          - lastScanAt
+          default: critical
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/workloads:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listWorkloads
+      summary: List visible workloads with scoped counts
+      x-required-action: read
+      responses:
+        '200':
+          description: List visible workloads with scoped counts
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - findings
+          - name
+          - lastScanAt
+          default: critical
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/workloads/{id}:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: getWorkload
+      summary: Read one workload with a bounded relationship preview
+      x-required-action: read
+      responses:
+        '200':
+          description: Read one workload with a bounded relationship preview
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+  /vulnerabilities/workloads/{id}/containers:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listContainers
+      summary: List container observations and binding status
+      x-required-action: read
+      responses:
+        '200':
+          description: List container observations and binding status
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerObservationPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - name
+          - outcome
+          - lastScanAt
+          default: name
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /vulnerabilities/findings:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listFindings
+      summary: List one finding per image, advisory and installed package
+      x-required-action: read
+      responses:
+        '200':
+          description: List one finding per image, advisory and installed package
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - severity
+          - cvss
+          - advisory
+          - package
+          - lastScanAt
+          default: severity
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/exposures:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listExposures
+      summary: List active container and finding associations
+      x-required-action: read
+      responses:
+        '200':
+          description: List active container and finding associations
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExposurePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - severity
+          - workload
+          - advisory
+          - lastScanAt
+          default: severity
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/namespaces:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listNamespaces
+      summary: Compute namespace rows over the same visible associations
+      x-required-action: read
+      responses:
+        '200':
+          description: Compute namespace rows over the same visible associations
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespacePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
+      - $ref: '#/components/parameters/packageId'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - findings
+          - name
+          - lastScanAt
+          default: critical
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /vulnerabilities/diagnostics:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: listDiagnostics
+      summary: List scoped observations and diagnostic reasons
+      x-required-action: read
+      responses:
+        '200':
+          description: List scoped observations and diagnostic reasons
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/search'
+      - name: status
+        in: query
+        required: false
+        description: An orphan is visible only to an unrestricted operator.
+        schema:
+          type: string
+          enum:
+          - analyzed
+          - pending
+          - unsupported
+          - failed
+          - unresolved
+          - orphaned
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - observedAt
+          - outcome
+          - reason
+          default: observedAt
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /compliance/summary:
+    get:
+      tags:
+      - Compliance
+      operationId: getComplianceSummary
+      summary: Read observed compliance with denominators and evidence coverage
+      x-required-action: read
+      responses:
+        '200':
+          description: Read observed compliance with denominators and evidence coverage
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceSummaryResponse'
+              example:
+                meta:
+                  domain: compliance
+                  revision: compliance-example-44
+                  catalogRevision: 87c3605d0c85901a734eb5ae43152c85bcaf4ecb
+                  state: partial
+                  refreshing: false
+                  scanAge: unknown
+                  lastScanAt: null
+                  oldestScanAt: null
+                  unknownScanTimes: 10
+                  lastSyncAt: '2026-12-22T12:00:00Z'
+                  lastSyncAttemptAt: '2026-12-22T11:59:57Z'
+                  generatedAt: '2026-12-22T12:00:05Z'
+                  warnings:
+                  - code: evidence_pending
+                    message: One failing evaluation is waiting for evidence.
+                    count: 1
+                  - code: unresolved_target
+                    message: A visible observation cannot be evaluated.
+                    count: 1
+                data:
+                  clusterName: demo
+                  selectedFramework: nsaframework
+                  score:
+                    scoreSource: catalog-reconstructed
+                    observedScore: 80
+                    upstreamComplianceScore: null
+                    fullyPassedPercent: 0
+                    catalogControls: 26
+                    observedControls: 1
+                    evaluatedControls: 1
+                    fullyPassedControls: 0
+                    failedControls: 1
+                    skippedOnlyControls: 0
+                    noDataControls: 25
+                    unscoredControls: 25
+                    failedEvaluations: 2
+                    failedResources: 2
+                    controlCoveragePercent: 3.85
+                  failedBySeverity:
+                    critical: 0
+                    high: 2
+                    medium: 0
+                    low: 0
+                    negligible: 0
+                    unknown: 0
+                  observedResources: 11
+                  resourcesWithEvaluations: 10
+                  unmappedControlCount: 0
+                  evidence:
+                    ready: 1
+                    pending: 1
+                    unavailable: 0
+                    disabled: 0
+                    withheld: 0
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+  /compliance/frameworks:
+    get:
+      tags:
+      - Compliance
+      operationId: listFrameworks
+      summary: List separate pinned framework cards for the inventory scope
+      x-required-action: read
+      responses:
+        '200':
+          description: List separate pinned framework cards for the inventory scope
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrameworkPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - name
+          - observedScore
+          - evaluatedControls
+          - failedControls
+          default: name
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /compliance/controls:
+    get:
+      tags:
+      - Compliance
+      operationId: listControls
+      summary: List controls for a selected control population
+      x-required-action: read
+      responses:
+        '200':
+          description: List controls for a selected control population
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/severity'
+      - name: status
+        in: query
+        required: false
+        description: Derived row status. Table-only filter.
+        schema:
+          $ref: '#/components/schemas/Result'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - status
+          - severity
+          - id
+          - name
+          - observedScore
+          default: status
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /compliance/controls/{id}:
+    get:
+      tags:
+      - Compliance
+      operationId: getControl
+      summary: Read the selected control in scope
+      x-required-action: read
+      responses:
+        '200':
+          description: Read the selected control in scope
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControlDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+  /compliance/resources:
+    get:
+      tags:
+      - Compliance
+      operationId: listResources
+      summary: List resources for a selected control population
+      x-required-action: read
+      responses:
+        '200':
+          description: List resources for a selected control population
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourcePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/severity'
+      - name: status
+        in: query
+        required: false
+        description: Derived row status. Table-only filter.
+        schema:
+          $ref: '#/components/schemas/Result'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - status
+          - severity
+          - name
+          - failedControls
+          - lastScanAt
+          default: status
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /compliance/resources/{id}:
+    get:
+      tags:
+      - Compliance
+      operationId: getResource
+      summary: Read the selected resource in scope
+      x-required-action: read
+      responses:
+        '200':
+          description: Read the selected resource in scope
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+  /compliance/evaluations:
+    get:
+      tags:
+      - Compliance
+      operationId: listEvaluations
+      summary: List resource and control pairs for either direction of drill-down
+      x-required-action: read
+      responses:
+        '200':
+          description: List resource and control pairs for either direction of drill-down
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationPage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+      - $ref: '#/components/parameters/controlId'
+      - $ref: '#/components/parameters/resourceId'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/search'
+      - name: status
+        in: query
+        required: false
+        description: Evaluation outcome, not the aggregate parent result.
+        schema:
+          $ref: '#/components/schemas/EvaluationResult'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - severity
+          - status
+          - controlId
+          - resource
+          - lastScanAt
+          default: severity
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+  /compliance/evaluations/{id}/evidence:
+    get:
+      tags:
+      - Compliance
+      operationId: listEvaluationEvidence
+      summary: Read authorized sanitized evidence from memory
+      x-required-action: read
+      responses:
+        '200':
+          description: Read authorized sanitized evidence from memory
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidencePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/framework'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - ruleName
+          - id
+          default: ruleName
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /filters:
+    get:
+      tags:
+      - Selectors
+      operationId: listFilterValues
+      summary: List authorized filter values for a domain and field
+      x-required-action: read
+      responses:
+        '200':
+          description: List authorized filter values for a domain and field
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoicePage'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/domain'
+      - $ref: '#/components/parameters/field'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/offset'
+      - name: sort
+        in: query
+        required: false
+        description: Final tie-breaker is always the stable ID ascending.
+        schema:
+          type: string
+          enum:
+          - label
+          default: label
+      - name: order
+        in: query
+        required: false
+        description: Direction of primary sort. Null values sort last.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+  /status:
+    get:
+      tags:
+      - Operations
+      operationId: getStatus
+      summary: Inspect saved profile and most recent collector health
+      x-required-action: operate
+      responses:
+        '200':
+          description: Inspect saved profile and most recent collector health
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+  /sync:
+    get:
+      tags:
+      - Operations
+      operationId: getSyncStatus
+      summary: Inspect the local instance and its source backlog
+      x-required-action: operate
+      responses:
+        '200':
+          description: Inspect the local instance and its source backlog
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncStatus'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+    post:
+      tags:
+      - Operations
+      operationId: requestSync
+      summary: Queue or join local reconciliation without initiating a cluster scan
+      x-required-action: operate
+      responses:
+        '202':
+          description: Queue or join local reconciliation without initiating a cluster scan
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncAccepted'
+              example:
+                replicaId: plugin-r1
+                requestId: req-12
+                coalesced: false
+                pollAfterSeconds: 5
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+components:
+  securitySchemes:
+    grafanaSession:
+      type: apiKey
+      in: cookie
+      name: grafana_session
+      description: Illustrative Grafana default session cookie at the proxy. The plugin consumes the server-injected
+        user context, never a caller-provided identity header. Use the site session configuration.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      description: Opaque ID obtained from the visible parent collection.
+      schema:
+        $ref: '#/components/schemas/Id'
+    namespace:
+      name: namespace
+      in: query
+      required: false
+      description: Repeat for OR. Only authorized target namespaces. A namespace selector excludes cluster-scoped
+        targets.
+      schema:
+        type: array
+        items:
+          type: string
+          minLength: 1
+          maxLength: 256
+        maxItems: 50
+      style: form
+      explode: true
+    kind:
+      name: kind
+      in: query
+      required: false
+      description: Repeat for OR over target resource kinds.
+      schema:
+        type: array
+        items:
+          type: string
+          minLength: 1
+          maxLength: 256
+        maxItems: 50
+      style: form
+      explode: true
+    revision:
+      name: revision
+      in: query
+      required: false
+      description: Use the summary token on dependent requests. A changed visible revision yields HTTP 409.
+      schema:
+        $ref: '#/components/schemas/Token'
+    severity:
+      name: severity
+      in: query
+      required: false
+      description: Repeat for OR across exact severity names.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Severity'
+        maxItems: 6
+      style: form
+      explode: true
+    search:
+      name: search
+      in: query
+      required: false
+      description: Case-folded literal substring, restricted to visible fields.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    fixable:
+      name: fixable
+      in: query
+      required: false
+      description: Filter package findings by confirmed fix availability.
+      schema:
+        $ref: '#/components/schemas/TriFilter'
+    inUse:
+      name: inUse
+      in: query
+      required: false
+      description: Filter exposures by runtime relevance. Unknown is distinct from false.
+      schema:
+        $ref: '#/components/schemas/TriFilter'
+    limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size. Child pages have independent offsets.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    offset:
+      name: offset
+      in: query
+      required: false
+      description: Zero-based row offset in the sorted result.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 1000000
+        default: 0
+    framework:
+      name: framework
+      in: query
+      required: false
+      description: Exact bundled framework ID. Omit for all observed controls.
+      schema:
+        $ref: '#/components/schemas/Id'
+    workloadId:
+      name: workloadId
+      in: query
+      required: false
+      description: Filter by a visible workload identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    imageId:
+      name: imageId
+      in: query
+      required: false
+      description: Filter by a visible image identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    advisoryId:
+      name: advisoryId
+      in: query
+      required: false
+      description: Filter by a visible advisory identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    packageId:
+      name: packageId
+      in: query
+      required: false
+      description: Filter by a visible package identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    controlId:
+      name: controlId
+      in: query
+      required: false
+      description: Filter by a visible control identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    resourceId:
+      name: resourceId
+      in: query
+      required: false
+      description: Filter by a visible resource identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    domain:
+      name: domain
+      in: query
+      required: true
+      description: Domain of the authorized selector choices.
+      schema:
+        $ref: '#/components/schemas/Domain'
+    field:
+      name: field
+      in: query
+      required: true
+      description: Selector dimension. Return 400 for an unsupported domain and field pair.
+      schema:
+        type: string
+        enum:
+        - namespace
+        - kind
+        - severity
+        - status
+        - framework
+    groupBy:
+      name: groupBy
+      in: query
+      required: true
+      description: Grouping key for top finding counts.
+      schema:
+        type: string
+        enum:
+        - package
+        - image
+        - workload
+        - namespace
+  responses:
+    Failure:
+      description: Application error. See the specification for HTTP codes 400, 401, 403, 404, 405, 413, 414,
+        422, 429, 500, 503 and 504. The Grafana proxy can also reject a request before dispatch.
+      headers:
+        Cache-Control:
+          description: Do not store security responses in shared caches.
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RevisionChanged:
+      description: Authorized snapshot content changed. Request a new summary and restart pagination once.
+      headers:
+        Cache-Control:
+          description: Do not store security responses in shared caches.
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: revision_changed
+              message: Results changed. Reload the summary and restart at page one.
+              requestId: req-example-012
+    Unavailable:
+      description: Initializing, no usable snapshot, invalid configuration or required source access denied.
+        Respect Retry-After for transient states.
+      headers:
+        Cache-Control:
+          description: Do not store security responses in shared caches.
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Suggested delay in seconds for a transient condition.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Limited:
+      description: Rate or concurrency limit reached. Retry only after the indicated delay.
+      headers:
+        Cache-Control:
+          description: Do not store security responses in shared caches.
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Suggested delay in seconds for a transient condition.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Id:
+      type: string
+      minLength: 1
+      maxLength: 256
+      pattern: ^[A-Za-z0-9_-][A-Za-z0-9._~-]*$
+      description: Opaque locator within the authorized view. An ID is never a grant.
+    Token:
+      type: string
+      minLength: 1
+      maxLength: 160
+      pattern: ^[A-Za-z0-9_-]+$
+      description: Content revision for this domain, caller projection and inventory selectors.
+    Domain:
+      type: string
+      enum:
+      - vulnerabilities
+      - compliance
+    Severity:
+      type: string
+      enum:
+      - Critical
+      - High
+      - Medium
+      - Low
+      - Negligible
+      - Unknown
+    Outcome:
+      type: string
+      enum:
+      - analyzed
+      - pending
+      - unsupported
+      - failed
+      - unresolved
+    Result:
+      type: string
+      enum:
+      - passed
+      - failed
+      - skipped
+      - excepted
+      - indeterminate
+      - no_data
+    EvaluationResult:
+      type: string
+      enum:
+      - passed
+      - failed
+      - skipped
+      - excepted
+      - other
+    EvidenceState:
+      type: string
+      enum:
+      - pending
+      - unavailable
+      - withheld
+      - disabled
+      - ready
+    TriFilter:
+      type: string
+      enum:
+      - 'true'
+      - 'false'
+      - unknown
+    DomainState:
+      type: string
+      enum:
+      - initializing
+      - ready
+      - partial
+      - empty
+      - stale
+      - unavailable
+      - blocked
+    URL:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      format: uri
+      pattern: ^https://
+    SeverityCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - critical
+      - high
+      - medium
+      - low
+      - negligible
+      - unknown
+      properties:
+        critical:
+          type: integer
+          minimum: 0
+        high:
+          type: integer
+          minimum: 0
+        medium:
+          type: integer
+          minimum: 0
+        low:
+          type: integer
+          minimum: 0
+        negligible:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+    FixCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - available
+      - unavailable
+      - unknown
+      properties:
+        available:
+          type: integer
+          minimum: 0
+        unavailable:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+    FindingCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - uniqueAdvisories
+      - packageVariants
+      - imageFindings
+      - exposures
+      - affectedImages
+      - affectedWorkloads
+      - severity
+      - fixes
+      properties:
+        uniqueAdvisories:
+          type: integer
+          minimum: 0
+        packageVariants:
+          type: integer
+          minimum: 0
+        imageFindings:
+          type: integer
+          minimum: 0
+        exposures:
+          type: integer
+          minimum: 0
+        affectedImages:
+          type: integer
+          minimum: 0
+        affectedWorkloads:
+          type: integer
+          minimum: 0
+        severity:
+          $ref: '#/components/schemas/SeverityCounts'
+        fixes:
+          $ref: '#/components/schemas/FixCounts'
+    Coverage:
+      type: object
+      additionalProperties: false
+      required:
+      - basis
+      - observed
+      - analyzed
+      - pending
+      - unsupported
+      - failed
+      - unresolved
+      - coveragePercent
+      properties:
+        basis:
+          const: observed-container-records
+          type: string
+        observed:
+          type: integer
+          minimum: 0
+        analyzed:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+        unsupported:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        unresolved:
+          type: integer
+          minimum: 0
+        coveragePercent:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+    Warning:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - count
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        message:
+          type: string
+          minLength: 1
+          maxLength: 320
+        count:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+    Meta:
+      type: object
+      additionalProperties: false
+      required:
+      - domain
+      - revision
+      - catalogRevision
+      - state
+      - refreshing
+      - scanAge
+      - lastScanAt
+      - oldestScanAt
+      - unknownScanTimes
+      - lastSyncAt
+      - lastSyncAttemptAt
+      - generatedAt
+      - warnings
+      properties:
+        domain:
+          $ref: '#/components/schemas/Domain'
+        revision:
+          $ref: '#/components/schemas/Token'
+        catalogRevision:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 80
+          - type: 'null'
+        state:
+          type: string
+          enum:
+          - ready
+          - partial
+          - empty
+          - stale
+        refreshing:
+          type: boolean
+        scanAge:
+          type: string
+          enum:
+          - current
+          - old
+          - mixed
+          - unknown
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        oldestScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        unknownScanTimes:
+          type: integer
+          minimum: 0
+        lastSyncAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        lastSyncAttemptAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        generatedAt:
+          type: string
+          format: date-time
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+          maxItems: 20
+    VulnerabilitySummary:
+      type: object
+      additionalProperties: false
+      required:
+      - clusterName
+      - counts
+      - severityChoices
+      - coverage
+      - omittedMatches
+      properties:
+        clusterName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        counts:
+          anyOf:
+          - $ref: '#/components/schemas/FindingCounts'
+          - type: 'null'
+          description: Null when there are no measured reports. An empty result over measured data has zero
+            counts.
+        severityChoices:
+          anyOf:
+          - $ref: '#/components/schemas/SeverityCounts'
+          - type: 'null'
+          description: Counts excluding the severity filter, retaining other constraints.
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        omittedMatches:
+          type: integer
+          minimum: 0
+    Cvss:
+      type: object
+      additionalProperties: false
+      required:
+      - baseScore
+      - version
+      - vector
+      - source
+      properties:
+        baseScore:
+          type: number
+          minimum: 0
+          maximum: 10
+        version:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 32
+          - type: 'null'
+        vector:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        source:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    Advisory:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - displayId
+      - aliases
+      - severity
+      - cvss
+      - packageCount
+      - findings
+      - affectedImages
+      - affectedWorkloads
+      - fixes
+      - lastScanAt
+      - conflictingEvidence
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        displayId:
+          type: string
+          minLength: 1
+          maxLength: 256
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+          maxItems: 16
+        severity:
+          $ref: '#/components/schemas/Severity'
+        cvss:
+          anyOf:
+          - $ref: '#/components/schemas/Cvss'
+          - type: 'null'
+        packageCount:
+          type: integer
+          minimum: 0
+        findings:
+          type: integer
+          minimum: 0
+        affectedImages:
+          type: integer
+          minimum: 0
+        affectedWorkloads:
+          type: integer
+          minimum: 0
+        fixes:
+          $ref: '#/components/schemas/FixCounts'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        conflictingEvidence:
+          type: boolean
+    AdvisoryDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - displayId
+      - aliases
+      - severity
+      - cvss
+      - packageCount
+      - findings
+      - affectedImages
+      - affectedWorkloads
+      - fixes
+      - lastScanAt
+      - conflictingEvidence
+      - description
+      - references
+      - relatedIds
+      - epss
+      - exploitable
+      - previewTruncated
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        displayId:
+          type: string
+          minLength: 1
+          maxLength: 256
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+          maxItems: 16
+        severity:
+          $ref: '#/components/schemas/Severity'
+        cvss:
+          anyOf:
+          - $ref: '#/components/schemas/Cvss'
+          - type: 'null'
+        packageCount:
+          type: integer
+          minimum: 0
+        findings:
+          type: integer
+          minimum: 0
+        affectedImages:
+          type: integer
+          minimum: 0
+        affectedWorkloads:
+          type: integer
+          minimum: 0
+        fixes:
+          $ref: '#/components/schemas/FixCounts'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        conflictingEvidence:
+          type: boolean
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 4096
+          - type: 'null'
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/URL'
+          maxItems: 12
+        relatedIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+          maxItems: 32
+        epss:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        exploitable:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        previewTruncated:
+          type: boolean
+    Package:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - installedVersion
+      - packageType
+      - purl
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        installedVersion:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        packageType:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        purl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+          - type: 'null'
+    PackageVariant:
+      type: object
+      additionalProperties: false
+      required:
+      - package
+      - affectedImages
+      - affectedWorkloads
+      - fixes
+      - severity
+      properties:
+        package:
+          $ref: '#/components/schemas/Package'
+        affectedImages:
+          type: integer
+          minimum: 0
+        affectedWorkloads:
+          type: integer
+          minimum: 0
+        fixes:
+          $ref: '#/components/schemas/FixCounts'
+        severity:
+          $ref: '#/components/schemas/Severity'
+    Target:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - namespace
+      - name
+      - apiGroup
+      - apiVersion
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 256
+        namespace:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+          description: Null only for a verified cluster-scoped target.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        apiGroup:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        apiVersion:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    Image:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - digest
+      - tags
+      - tagCount
+      - namespaceCount
+      - workloadCount
+      - counts
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        digest:
+          type: string
+          minLength: 1
+          maxLength: 256
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 16
+        tagCount:
+          type: integer
+          minimum: 0
+        namespaceCount:
+          type: integer
+          minimum: 0
+        workloadCount:
+          type: integer
+          minimum: 0
+        counts:
+          $ref: '#/components/schemas/FindingCounts'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    ImageDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - digest
+      - tags
+      - tagCount
+      - namespaceCount
+      - workloadCount
+      - counts
+      - lastScanAt
+      - platform
+      - digestType
+      - scanId
+      - previewTruncated
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        digest:
+          type: string
+          minLength: 1
+          maxLength: 256
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 16
+        tagCount:
+          type: integer
+          minimum: 0
+        namespaceCount:
+          type: integer
+          minimum: 0
+        workloadCount:
+          type: integer
+          minimum: 0
+        counts:
+          $ref: '#/components/schemas/FindingCounts'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        platform:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        digestType:
+          type: string
+          minLength: 1
+          maxLength: 256
+        scanId:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        previewTruncated:
+          type: boolean
+    Workload:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - target
+      - containerCount
+      - imageCount
+      - counts
+      - coverage
+      - lastScanAt
+      - associationStatus
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        target:
+          $ref: '#/components/schemas/Target'
+        containerCount:
+          type: integer
+          minimum: 0
+        imageCount:
+          type: integer
+          minimum: 0
+        counts:
+          anyOf:
+          - $ref: '#/components/schemas/FindingCounts'
+          - type: 'null'
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        associationStatus:
+          type: string
+          enum:
+          - verified
+          - partial
+          - unresolved
+    WorkloadDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - target
+      - containerCount
+      - imageCount
+      - counts
+      - coverage
+      - lastScanAt
+      - associationStatus
+      - imagePreview
+      - reasons
+      - previewTruncated
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        target:
+          $ref: '#/components/schemas/Target'
+        containerCount:
+          type: integer
+          minimum: 0
+        imageCount:
+          type: integer
+          minimum: 0
+        counts:
+          anyOf:
+          - $ref: '#/components/schemas/FindingCounts'
+          - type: 'null'
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        associationStatus:
+          type: string
+          enum:
+          - verified
+          - partial
+          - unresolved
+        imagePreview:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 16
+        reasons:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 256
+          maxItems: 16
+        previewTruncated:
+          type: boolean
+    ContainerObservation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - workloadId
+      - name
+      - containerClass
+      - imageId
+      - imageReference
+      - outcome
+      - associationStatus
+      - findingCount
+      - reason
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workloadId:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        containerClass:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        imageId:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        imageReference:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+        associationStatus:
+          type: string
+          enum:
+          - verified
+          - unresolved
+        findingCount:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Finding:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - imageId
+      - advisoryId
+      - advisoryLabel
+      - package
+      - severity
+      - cvss
+      - fixable
+      - fixState
+      - fixedVersions
+      - locationCount
+      - affectedWorkloads
+      - conflictingEvidence
+      - versionsTruncated
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        imageId:
+          $ref: '#/components/schemas/Id'
+        advisoryId:
+          $ref: '#/components/schemas/Id'
+        advisoryLabel:
+          type: string
+          minLength: 1
+          maxLength: 256
+        package:
+          $ref: '#/components/schemas/Package'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        cvss:
+          anyOf:
+          - $ref: '#/components/schemas/Cvss'
+          - type: 'null'
+        fixable:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        fixState:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        fixedVersions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          maxItems: 32
+        locationCount:
+          type: integer
+          minimum: 0
+        affectedWorkloads:
+          type: integer
+          minimum: 0
+        conflictingEvidence:
+          type: boolean
+        versionsTruncated:
+          type: boolean
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Exposure:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - workload
+      - containerId
+      - containerName
+      - findingId
+      - imageId
+      - advisoryId
+      - packageId
+      - severity
+      - inUse
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workload:
+          $ref: '#/components/schemas/Target'
+        containerId:
+          $ref: '#/components/schemas/Id'
+        containerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+        findingId:
+          $ref: '#/components/schemas/Id'
+        imageId:
+          $ref: '#/components/schemas/Id'
+        advisoryId:
+          $ref: '#/components/schemas/Id'
+        packageId:
+          $ref: '#/components/schemas/Id'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        inUse:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Namespace:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - counts
+      - coverage
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+        counts:
+          anyOf:
+          - $ref: '#/components/schemas/FindingCounts'
+          - type: 'null'
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Diagnostic:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - outcome
+      - target
+      - containerName
+      - reason
+      - observedAt
+      - action
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        outcome:
+          type: string
+          enum:
+          - analyzed
+          - pending
+          - unsupported
+          - failed
+          - unresolved
+          - orphaned
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/Target'
+          - type: 'null'
+        containerName:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 256
+        observedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        action:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    Rank:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - label
+      - groupBy
+      - imageFindings
+      - severity
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 512
+        groupBy:
+          type: string
+          enum:
+          - package
+          - image
+          - workload
+          - namespace
+        imageFindings:
+          type: integer
+          minimum: 0
+        severity:
+          $ref: '#/components/schemas/SeverityCounts'
+    EvaluationCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - passed
+      - failed
+      - skipped
+      - excepted
+      - other
+      - total
+      properties:
+        passed:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+        excepted:
+          type: integer
+          minimum: 0
+        other:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+    Score:
+      type: object
+      additionalProperties: false
+      required:
+      - scoreSource
+      - observedScore
+      - upstreamComplianceScore
+      - fullyPassedPercent
+      - catalogControls
+      - observedControls
+      - evaluatedControls
+      - fullyPassedControls
+      - failedControls
+      - skippedOnlyControls
+      - noDataControls
+      - unscoredControls
+      - failedEvaluations
+      - failedResources
+      - controlCoveragePercent
+      properties:
+        scoreSource:
+          type: string
+          enum:
+          - observed-controls
+          - catalog-reconstructed
+        observedScore:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        upstreamComplianceScore:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+          description: Reserved for a verified, exact-scope source report. Null in this release.
+        fullyPassedPercent:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        catalogControls:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        observedControls:
+          type: integer
+          minimum: 0
+        evaluatedControls:
+          type: integer
+          minimum: 0
+        fullyPassedControls:
+          type: integer
+          minimum: 0
+        failedControls:
+          type: integer
+          minimum: 0
+        skippedOnlyControls:
+          type: integer
+          minimum: 0
+        noDataControls:
+          type: integer
+          minimum: 0
+        unscoredControls:
+          type: integer
+          minimum: 0
+        failedEvaluations:
+          type: integer
+          minimum: 0
+        failedResources:
+          type: integer
+          minimum: 0
+        controlCoveragePercent:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+    ComplianceSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - clusterName
+      - selectedFramework
+      - score
+      - failedBySeverity
+      - observedResources
+      - resourcesWithEvaluations
+      - unmappedControlCount
+      - evidence
+      properties:
+        clusterName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        selectedFramework:
+          anyOf:
+          - $ref: '#/components/schemas/Id'
+          - type: 'null'
+        score:
+          anyOf:
+          - $ref: '#/components/schemas/Score'
+          - type: 'null'
+        failedBySeverity:
+          anyOf:
+          - $ref: '#/components/schemas/SeverityCounts'
+          - type: 'null'
+        observedResources:
+          type: integer
+          minimum: 0
+        resourcesWithEvaluations:
+          type: integer
+          minimum: 0
+        unmappedControlCount:
+          type: integer
+          minimum: 0
+        evidence:
+          type: object
+          additionalProperties: false
+          required:
+          - ready
+          - pending
+          - withheld
+          - unavailable
+          - disabled
+          properties:
+            ready:
+              type: integer
+              minimum: 0
+            pending:
+              type: integer
+              minimum: 0
+            withheld:
+              type: integer
+              minimum: 0
+            unavailable:
+              type: integer
+              minimum: 0
+            disabled:
+              type: integer
+              minimum: 0
+    Framework:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - score
+      - catalogRevision
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        score:
+          $ref: '#/components/schemas/Score'
+        catalogRevision:
+          type: string
+          minLength: 1
+          maxLength: 256
+    Control:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - severity
+      - status
+      - observedScore
+      - resources
+      - frameworkIds
+      - remediationSummary
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        severity:
+          $ref: '#/components/schemas/Severity'
+        status:
+          $ref: '#/components/schemas/Result'
+        observedScore:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        resources:
+          $ref: '#/components/schemas/EvaluationCounts'
+        frameworkIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 64
+        remediationSummary:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    ControlDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - severity
+      - status
+      - observedScore
+      - resources
+      - frameworkIds
+      - remediationSummary
+      - nameSource
+      - description
+      - references
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 512
+        severity:
+          $ref: '#/components/schemas/Severity'
+        status:
+          $ref: '#/components/schemas/Result'
+        observedScore:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        resources:
+          $ref: '#/components/schemas/EvaluationCounts'
+        frameworkIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 64
+        remediationSummary:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        nameSource:
+          type: string
+          enum:
+          - scan
+          - catalog
+          - identifier
+        description:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 4096
+          - type: 'null'
+        references:
+          type: array
+          items:
+            $ref: '#/components/schemas/URL'
+          maxItems: 12
+    Resource:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - target
+      - status
+      - controls
+      - failedBySeverity
+      - observedPassPercent
+      - lastScanAt
+      - evidenceState
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        target:
+          $ref: '#/components/schemas/Target'
+        status:
+          $ref: '#/components/schemas/Result'
+        controls:
+          $ref: '#/components/schemas/EvaluationCounts'
+        failedBySeverity:
+          $ref: '#/components/schemas/SeverityCounts'
+        observedPassPercent:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        evidenceState:
+          $ref: '#/components/schemas/EvidenceState'
+    ResourceDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - target
+      - status
+      - controls
+      - failedBySeverity
+      - observedPassPercent
+      - lastScanAt
+      - evidenceState
+      - relatedTargets
+      - previewTruncated
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        target:
+          $ref: '#/components/schemas/Target'
+        status:
+          $ref: '#/components/schemas/Result'
+        controls:
+          $ref: '#/components/schemas/EvaluationCounts'
+        failedBySeverity:
+          $ref: '#/components/schemas/SeverityCounts'
+        observedPassPercent:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 100
+          - type: 'null'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        evidenceState:
+          $ref: '#/components/schemas/EvidenceState'
+        relatedTargets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Target'
+          maxItems: 16
+        previewTruncated:
+          type: boolean
+    Evaluation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - controlId
+      - resource
+      - status
+      - severity
+      - subStatus
+      - evidenceState
+      - lastScanAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        controlId:
+          $ref: '#/components/schemas/Id'
+        resource:
+          $ref: '#/components/schemas/Target'
+        status:
+          $ref: '#/components/schemas/EvaluationResult'
+        severity:
+          $ref: '#/components/schemas/Severity'
+        subStatus:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        evidenceState:
+          $ref: '#/components/schemas/EvidenceState'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    Evidence:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - evaluationId
+      - ruleName
+      - failedPath
+      - fixPath
+      - guidance
+      - source
+      - withheld
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        evaluationId:
+          $ref: '#/components/schemas/Id'
+        ruleName:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        failedPath:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        fixPath:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        guidance:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 4096
+          - type: 'null'
+        source:
+          type: string
+          enum:
+          - scan
+          - catalog
+          - reviewed-template
+        withheld:
+          type: boolean
+    Choice:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - label
+      properties:
+        value:
+          type: string
+          minLength: 1
+          maxLength: 256
+        label:
+          type: string
+          minLength: 1
+          maxLength: 512
+    SourceStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - resource
+      - available
+      - required
+      - versionMode
+      - lastInventoryAt
+      - pending
+      - errorCode
+      properties:
+        resource:
+          type: string
+          minLength: 1
+          maxLength: 256
+        available:
+          type: boolean
+        required:
+          type: boolean
+        versionMode:
+          type: string
+          enum:
+          - verified
+          - revalidate
+          - disabled
+        lastInventoryAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        pending:
+          type: integer
+          minimum: 0
+        errorCode:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+    SyncDomain:
+      type: object
+      additionalProperties: false
+      required:
+      - domain
+      - state
+      - lastSyncAt
+      - lastSyncAttemptAt
+      - refreshing
+      - pending
+      - intervalSeconds
+      - warnings
+      properties:
+        domain:
+          $ref: '#/components/schemas/Domain'
+        state:
+          $ref: '#/components/schemas/DomainState'
+        lastSyncAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        lastSyncAttemptAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        refreshing:
+          type: boolean
+        pending:
+          type: integer
+          minimum: 0
+        intervalSeconds:
+          type: integer
+          minimum: 1
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+          maxItems: 20
+    Status:
+      type: object
+      additionalProperties: false
+      required:
+      - generatedAt
+      - replicaId
+      - profileId
+      - clusterName
+      - connectionMode
+      - operatorNamespace
+      - kubernetesVersion
+      - reachable
+      - checkedAt
+      - sources
+      - domains
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        replicaId:
+          $ref: '#/components/schemas/Id'
+        profileId:
+          $ref: '#/components/schemas/Id'
+        clusterName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        connectionMode:
+          type: string
+          enum:
+          - in-cluster
+          - mounted-kubeconfig
+          - dev-local
+        operatorNamespace:
+          type: string
+          minLength: 1
+          maxLength: 256
+        kubernetesVersion:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 512
+          - type: 'null'
+        reachable:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+        checkedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceStatus'
+          maxItems: 12
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncDomain'
+          maxItems: 2
+    SyncStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - generatedAt
+      - replicaId
+      - domains
+      - sources
+      - orphanedReports
+      - unattributedRecords
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        replicaId:
+          $ref: '#/components/schemas/Id'
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncDomain'
+          maxItems: 2
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceStatus'
+          maxItems: 12
+        orphanedReports:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        unattributedRecords:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+    SyncAccepted:
+      type: object
+      additionalProperties: false
+      required:
+      - replicaId
+      - requestId
+      - coalesced
+      - pollAfterSeconds
+      properties:
+        replicaId:
+          $ref: '#/components/schemas/Id'
+        requestId:
+          $ref: '#/components/schemas/Id'
+        coalesced:
+          type: boolean
+        pollAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 300
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message
+          - requestId
+          properties:
+            code:
+              type: string
+              enum:
+              - invalid_request
+              - invalid_filter
+              - unauthenticated
+              - forbidden
+              - not_found
+              - method_not_allowed
+              - revision_changed
+              - request_too_large
+              - uri_too_long
+              - response_too_large
+              - rate_limited
+              - internal_error
+              - initializing
+              - sync_unavailable
+              - source_access_denied
+              - invalid_config
+              - query_timeout
+            message:
+              type: string
+              minLength: 1
+              maxLength: 512
+            requestId:
+              $ref: '#/components/schemas/Id'
+    VulnerabilitySummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/VulnerabilitySummary'
+    RankPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rank'
+          maxItems: 200
+    AdvisoryPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Advisory'
+          maxItems: 200
+    AdvisoryDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/AdvisoryDetail'
+    PackageVariantPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageVariant'
+          maxItems: 200
+    ImagePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Image'
+          maxItems: 200
+    ImageDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/ImageDetail'
+    WorkloadPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workload'
+          maxItems: 200
+    WorkloadDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/WorkloadDetail'
+    ContainerObservationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContainerObservation'
+          maxItems: 200
+    FindingPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+          maxItems: 200
+    ExposurePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exposure'
+          maxItems: 200
+    NamespacePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Namespace'
+          maxItems: 200
+    DiagnosticPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Diagnostic'
+          maxItems: 200
+    ComplianceSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/ComplianceSummary'
+    FrameworkPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Framework'
+          maxItems: 200
+    ControlPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Control'
+          maxItems: 200
+    ControlDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/ControlDetail'
+    ResourcePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Resource'
+          maxItems: 200
+    ResourceDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/ResourceDetail'
+    EvaluationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evaluation'
+          maxItems: 200
+    EvidencePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+          maxItems: 200
+    ChoicePage:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - total
+      - limit
+      - offset
+      - items
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          maxItems: 200

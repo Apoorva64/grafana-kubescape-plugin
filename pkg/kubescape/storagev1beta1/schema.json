@@ -1,0 +1,1471 @@
+{
+ "openapi": "3.0.0",
+ "info": {
+  "title": "Wardle",
+  "version": "0.1"
+ },
+ "source": {
+  "group": "spdx.softwarecomposition.kubescape.io",
+  "version": "v1beta1",
+  "endpoint": "/openapi/v3/apis/spdx.softwarecomposition.kubescape.io/v1beta1"
+ },
+ "components": {
+  "schemas": {
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Advisory": {
+    "type": "object",
+    "required": [
+     "id",
+     "link"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "link": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ConfigurationScanSummary": {
+    "type": "object",
+    "required": [
+     "spec"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ConfigurationScanSummarySpec"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ConfigurationScanSummaryList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ConfigurationScanSummary"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ConfigurationScanSummarySpec": {
+    "type": "object",
+    "required": [
+     "severities",
+     "summaryRef"
+    ],
+    "properties": {
+     "severities": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSeveritiesSummary"
+       }
+      ]
+     },
+     "summaryRef": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummaryIdentifier"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ControlSeverity": {
+    "type": "object",
+    "required": [
+     "severity",
+     "scoreFactor"
+    ],
+    "properties": {
+     "scoreFactor": {
+      "type": "number",
+      "format": "float"
+     },
+     "severity": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Cvss": {
+    "type": "object",
+    "required": [
+     "version",
+     "vector",
+     "metrics"
+    ],
+    "properties": {
+     "metrics": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.CvssMetrics"
+       }
+      ]
+     },
+     "vector": {
+      "type": "string"
+     },
+     "vendorMetadata": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.CvssMetrics": {
+    "type": "object",
+    "required": [
+     "baseScore"
+    ],
+    "properties": {
+     "baseScore": {
+      "type": "number",
+      "format": "double"
+     },
+     "exploitabilityScore": {
+      "type": "number",
+      "format": "double"
+     },
+     "impactScore": {
+      "type": "number",
+      "format": "double"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Descriptor": {
+    "type": "object",
+    "required": [
+     "name",
+     "version"
+    ],
+    "properties": {
+     "configuration": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "db": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Distribution": {
+    "type": "object",
+    "required": [
+     "name",
+     "version",
+     "idLike"
+    ],
+    "properties": {
+     "idLike": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Fix": {
+    "type": "object",
+    "required": [
+     "versions",
+     "state"
+    ],
+    "properties": {
+     "state": {
+      "type": "string"
+     },
+     "versions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.GrypeDocument": {
+    "type": "object",
+    "required": [
+     "matches",
+     "source",
+     "distro",
+     "descriptor"
+    ],
+    "properties": {
+     "descriptor": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Descriptor"
+       }
+      ]
+     },
+     "distro": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Distribution"
+       }
+      ]
+     },
+     "ignoredMatches": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoredMatch"
+      }
+     },
+     "matches": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Match"
+      }
+     },
+     "source": {
+      "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Source"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.GrypePackage": {
+    "type": "object",
+    "required": [
+     "name",
+     "version",
+     "type",
+     "locations",
+     "language",
+     "licenses",
+     "cpes",
+     "purl",
+     "upstreams"
+    ],
+    "properties": {
+     "cpes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "language": {
+      "type": "string"
+     },
+     "licenses": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "locations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.SyftCoordinates"
+      }
+     },
+     "metadata": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "metadataType": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "purl": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "upstreams": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.UpstreamPackage"
+      }
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoreRule": {
+    "type": "object",
+    "properties": {
+     "fix-state": {
+      "type": "string"
+     },
+     "impactStatement": {
+      "type": "string"
+     },
+     "justification": {
+      "type": "string"
+     },
+     "package": {
+      "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoreRulePackage"
+     },
+     "sourceGeneration": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "sourceKind": {
+      "type": "string"
+     },
+     "sourceName": {
+      "type": "string"
+     },
+     "sourceNamespace": {
+      "type": "string"
+     },
+     "sourceUID": {
+      "type": "string"
+     },
+     "vulnerability": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoreRulePackage": {
+    "type": "object",
+    "required": [
+     "language"
+    ],
+    "properties": {
+     "language": {
+      "type": "string"
+     },
+     "location": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "upstream-name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoredMatch": {
+    "type": "object",
+    "required": [
+     "vulnerability",
+     "relatedVulnerabilities",
+     "matchDetails",
+     "artifact",
+     "appliedIgnoreRules"
+    ],
+    "properties": {
+     "appliedIgnoreRules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.IgnoreRule"
+      }
+     },
+     "artifact": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.GrypePackage"
+       }
+      ]
+     },
+     "matchDetails": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.MatchDetails"
+      }
+     },
+     "relatedVulnerabilities": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityMetadata"
+      }
+     },
+     "vulnerability": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Vulnerability"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Match": {
+    "type": "object",
+    "required": [
+     "vulnerability",
+     "relatedVulnerabilities",
+     "matchDetails",
+     "artifact"
+    ],
+    "properties": {
+     "artifact": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.GrypePackage"
+       }
+      ]
+     },
+     "matchDetails": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.MatchDetails"
+      }
+     },
+     "relatedVulnerabilities": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityMetadata"
+      }
+     },
+     "vulnerability": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Vulnerability"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.MatchDetails": {
+    "type": "object",
+    "required": [
+     "type",
+     "matcher"
+    ],
+    "properties": {
+     "found": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "matcher": {
+      "type": "string"
+     },
+     "searchedBy": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "type": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ReportMeta": {
+    "type": "object",
+    "required": [
+     "createdAt"
+    ],
+    "properties": {
+     "createdAt": {
+      "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.Time"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.RulePath": {
+    "type": "object",
+    "required": [
+     "failedPath",
+     "fixPath",
+     "fixPathValue",
+     "fixCommand"
+    ],
+    "properties": {
+     "failedPath": {
+      "type": "string"
+     },
+     "fixCommand": {
+      "type": "string"
+     },
+     "fixPath": {
+      "type": "string"
+     },
+     "fixPathValue": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.RuleStatus": {
+    "type": "object",
+    "required": [
+     "status",
+     "subStatus"
+    ],
+    "properties": {
+     "status": {
+      "type": "string"
+     },
+     "subStatus": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControl": {
+    "type": "object",
+    "required": [
+     "controlID",
+     "name",
+     "severity",
+     "status",
+     "rules"
+    ],
+    "properties": {
+     "controlID": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlRule"
+      }
+     },
+     "severity": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ControlSeverity"
+       }
+      ]
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlRule": {
+    "type": "object",
+    "required": [
+     "name",
+     "status",
+     "controlConfigurations",
+     "paths",
+     "appliedIgnoreRules",
+     "relatedResourcesIDs"
+    ],
+    "properties": {
+     "appliedIgnoreRules": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "controlConfigurations": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "format": "byte"
+      }
+     },
+     "name": {
+      "type": "string"
+     },
+     "paths": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.RulePath"
+      }
+     },
+     "relatedResourcesIDs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.RuleStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlStatus": {
+    "type": "object",
+    "required": [
+     "status",
+     "subStatus",
+     "info"
+    ],
+    "properties": {
+     "info": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "subStatus": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlSummary": {
+    "type": "object",
+    "required": [
+     "controlID",
+     "severity",
+     "status"
+    ],
+    "properties": {
+     "controlID": {
+      "type": "string"
+     },
+     "severity": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ControlSeverity"
+       }
+      ]
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.SeveritySummary": {
+    "type": "object",
+    "properties": {
+     "critical": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     },
+     "high": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     },
+     "low": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     },
+     "medium": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     },
+     "negligible": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     },
+     "unknown": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Source": {
+    "type": "object",
+    "required": [
+     "type"
+    ],
+    "properties": {
+     "target": {
+      "x-kubernetes-preserve-unknown-fields": true
+     },
+     "type": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.SyftCoordinates": {
+    "type": "object",
+    "required": [
+     "path"
+    ],
+    "properties": {
+     "layerID": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.UpstreamPackage": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesComponents": {
+    "type": "object",
+    "required": [
+     "all"
+    ],
+    "properties": {
+     "all": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesObjScope"
+       }
+      ]
+     },
+     "relevant": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesObjScope"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesObjScope": {
+    "type": "object",
+    "required": [
+     "namespace",
+     "name",
+     "kind"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Vulnerability": {
+    "type": "object",
+    "required": [
+     "id",
+     "dataSource",
+     "urls",
+     "cvss",
+     "fix",
+     "advisories"
+    ],
+    "properties": {
+     "advisories": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Advisory"
+      }
+     },
+     "cvss": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Cvss"
+      }
+     },
+     "dataSource": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "fix": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Fix"
+       }
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "severity": {
+      "type": "string"
+     },
+     "urls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityCounters": {
+    "type": "object",
+    "required": [
+     "all"
+    ],
+    "properties": {
+     "all": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "relevant": {
+      "type": "integer",
+      "format": "int64"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifest": {
+    "type": "object",
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSpec"
+       }
+      ]
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifest"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestMeta": {
+    "type": "object",
+    "required": [
+     "withRelevancy",
+     "tool",
+     "report"
+    ],
+    "properties": {
+     "report": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestReportMeta"
+       }
+      ]
+     },
+     "tool": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestToolMeta"
+       }
+      ]
+     },
+     "withRelevancy": {
+      "type": "boolean"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestReportMeta": {
+    "type": "object",
+    "required": [
+     "createdAt"
+    ],
+    "properties": {
+     "createdAt": {
+      "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.Time"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSpec": {
+    "type": "object",
+    "properties": {
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestMeta"
+       }
+      ]
+     },
+     "payload": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.GrypeDocument"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestStatus": {
+    "type": "object"
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSummary": {
+    "type": "object",
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSummarySpec"
+       }
+      ]
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSummaryList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSummary"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestSummarySpec": {
+    "type": "object",
+    "required": [
+     "severities",
+     "vulnerabilitiesRef"
+    ],
+    "properties": {
+     "severities": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.SeveritySummary"
+       }
+      ]
+     },
+     "vulnerabilitiesRef": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesComponents"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityManifestToolMeta": {
+    "type": "object",
+    "required": [
+     "name",
+     "version",
+     "databaseVersion"
+    ],
+    "properties": {
+     "databaseVersion": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilityMetadata": {
+    "type": "object",
+    "required": [
+     "id",
+     "dataSource",
+     "urls",
+     "cvss"
+    ],
+    "properties": {
+     "cvss": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.Cvss"
+      }
+     },
+     "dataSource": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "id": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "severity": {
+      "type": "string"
+     },
+     "urls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummary": {
+    "type": "object",
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummarySpec"
+       }
+      ]
+     },
+     "status": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummaryStatus"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummaryList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummary"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummarySpec": {
+    "type": "object",
+    "required": [
+     "severities",
+     "vulnerabilitiesRef"
+    ],
+    "properties": {
+     "severities": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.SeveritySummary"
+       }
+      ]
+     },
+     "vulnerabilitiesRef": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitiesObjScope"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.VulnerabilitySummaryStatus": {
+    "type": "object"
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScan": {
+    "type": "object",
+    "required": [
+     "spec"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSpec"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScan"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanMeta": {
+    "type": "object",
+    "required": [
+     "report"
+    ],
+    "properties": {
+     "report": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ReportMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSeveritiesSummary": {
+    "type": "object",
+    "required": [
+     "critical",
+     "high",
+     "medium",
+     "low",
+     "unknown"
+    ],
+    "properties": {
+     "critical": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "high": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "low": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "medium": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "unknown": {
+      "type": "integer",
+      "format": "int64"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSpec": {
+    "type": "object",
+    "required": [
+     "controls",
+     "relatedObjects"
+    ],
+    "properties": {
+     "controls": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControl"
+      }
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanMeta"
+       }
+      ]
+     },
+     "relatedObjects": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadScanRelatedObject"
+      }
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummary": {
+    "type": "object",
+    "required": [
+     "spec"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta"
+       }
+      ]
+     },
+     "spec": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummarySpec"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummaryIdentifier": {
+    "type": "object",
+    "required": [
+     "namespace",
+     "kind",
+     "name"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummaryList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "apiVersion": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummary"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "metadata": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/io.k8s.apimachinery.pkg.apis.meta.v1.ListMeta"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSummarySpec": {
+    "type": "object",
+    "required": [
+     "severities",
+     "controls"
+    ],
+    "properties": {
+     "controls": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.ScannedControlSummary"
+      }
+     },
+     "severities": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadConfigurationScanSeveritiesSummary"
+       }
+      ]
+     }
+    }
+   },
+   "com.github.kubescape.storage.pkg.apis.softwarecomposition.v1beta1.WorkloadScanRelatedObject": {
+    "type": "object",
+    "required": [
+     "namespace",
+     "apiGroup",
+     "apiVersion",
+     "kind",
+     "name"
+    ],
+    "properties": {
+     "apiGroup": {
+      "type": "string"
+     },
+     "apiVersion": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}
