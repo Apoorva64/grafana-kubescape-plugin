@@ -74,7 +74,7 @@ describe('VulnerabilitiesPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('tab', { name: 'CVEs & advisories' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
     expect(await screen.findByText('No advisories match this scope')).toBeInTheDocument();
 
@@ -98,7 +98,7 @@ describe('VulnerabilitiesPage', () => {
     });
 
     renderPage();
-    await screen.findByRole('tab', { name: 'CVEs & advisories' });
+    await screen.findByRole('tab', { name: 'CVEs' });
     await screen.findByText('ADV-1');
     const criticalChip = screen.getByRole('button', { name: /Critical/i });
     expect(criticalChip).toHaveAttribute('aria-pressed', 'false');

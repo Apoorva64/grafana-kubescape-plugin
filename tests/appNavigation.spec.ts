@@ -9,7 +9,7 @@ test.describe('navigating app', () => {
     await expect(page.getByRole('heading', { name: /Compliance/i })).toBeVisible();
     await page.getByRole('link', { name: 'Vulnerabilities' }).click();
     await expect(page.getByRole('heading', { name: /Kubescape Security .* Vulnerabilities/i })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'CVEs & advisories' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'CVEs' })).toBeVisible();
   });
 
   test('compliance page renders from navigation', async ({ gotoPage, page }) => {

@@ -102,7 +102,7 @@ describe('Components/App', () => {
     await waitFor(() => {
       expect(screen.getByText(/Kubescape Security .* Vulnerabilities/i)).toBeInTheDocument();
     });
-    expect(await screen.findByRole('tab', { name: 'CVEs & advisories' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
   });
 

@@ -179,6 +179,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow-x: auto;
     border: 1px solid ${theme.colors.border.weak};
     border-radius: ${theme.shape.radius.default};
+    background: ${theme.colors.background.primary};
   `,
   table: css`
     width: 100%;
@@ -187,20 +188,28 @@ const getStyles = (theme: GrafanaTheme2) => ({
 
     th,
     td {
-      padding: ${theme.spacing(1)};
+      padding: ${theme.spacing(1.25, 1)};
       text-align: left;
-      vertical-align: top;
+      vertical-align: middle;
       border-bottom: 1px solid ${theme.colors.border.weak};
     }
 
     thead th {
-      background: ${theme.colors.background.secondary};
+      background: ${theme.colors.background.primary};
       color: ${theme.colors.text.secondary};
       font-weight: ${theme.typography.fontWeightMedium};
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
       white-space: nowrap;
       position: sticky;
       top: 0;
       z-index: 1;
+      border-bottom: 1px solid ${theme.colors.border.medium};
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
     }
 
     tbody tr:hover {
@@ -210,9 +219,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
   caption: css`
     caption-side: top;
     text-align: left;
-    padding: ${theme.spacing(1)};
-    color: ${theme.colors.text.secondary};
-    font-size: ${theme.typography.bodySmall.fontSize};
+    padding: ${theme.spacing(1, 1.25)};
+    color: ${theme.colors.text.primary};
+    font-size: ${theme.typography.body.fontSize};
+    font-weight: ${theme.typography.fontWeightMedium};
   `,
   sortButton: css`
     display: inline-flex;

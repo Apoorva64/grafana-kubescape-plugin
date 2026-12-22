@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { PluginPage } from '@grafana/runtime';
-import { Button, Spinner, Tab, TabsBar, useStyles2 } from '@grafana/ui';
+import { Button, Spinner, Tab, TabsBar, useStyles2, useTheme2 } from '@grafana/ui';
 import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -32,15 +32,16 @@ import { AppNav } from '../components/common/AppNav';
 import { MetaHeader } from '../components/common/MetaHeader';
 import { DataPagination } from '../components/common/Pagination';
 import { ScopeBar } from '../components/common/ScopeBar';
-import { SeverityBadge } from '../components/common/SeverityBadge';
 import { StatusBanner } from '../components/common/StatusBanner';
+import { getSeverityColor } from '../components/common/severity';
 import { AdvisoryExpanded } from '../components/vulnerabilities/AdvisoryExpanded';
 import { ImageExpanded } from '../components/vulnerabilities/ImageExpanded';
+import { VulnerabilityStatsCard } from '../components/vulnerabilities/VulnerabilityStatsCard';
 import { WorkloadExpanded } from '../components/vulnerabilities/WorkloadExpanded';
 import { DrilldownContext, FixBreakdown, SeveritySummary, TargetCell } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useRevisionedData } from '../hooks/useRevisionedData';
-import { EM_DASH, formatDateTime, shortDigest } from '../utils/format';
+import { EM_DASH, formatCount, formatDateTime, shortDigest } from '../utils/format';
 import {
   keyFromParams,
   compactParams,
@@ -58,7 +59,7 @@ const TABS = ['advisories', 'workloads', 'images', 'namespaces', 'diagnostics'] 
 type VulnerabilitiesTab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<VulnerabilitiesTab, string> = {
-  advisories: 'CVEs & advisories',
+  advisories: 'CVEs',
   workloads: 'Workloads',
   images: 'Images',
   namespaces: 'Namespaces',
@@ -87,6 +88,52 @@ type VulnerabilitiesData =
   | { tab: 'images'; page: ImagePage }
   | { tab: 'namespaces'; page: NamespacePage }
   | { tab: 'diagnostics'; page: DiagnosticPage };
+
+const TAB_ENTITY_LABELS: Record<VulnerabilitiesTab, string> = {
+  advisories: 'vulnerabilities',
+  workloads: 'workloads',
+  images: 'images',
+  namespaces: 'namespaces',
+  diagnostics: 'diagnostic records',
+};
+
+function showingCaption(label: string, page: { total: number; limit: number; offset: number; items: unknown[] } | null): string {
+  if (!page) {
+    return `Showing 0 of 0 ${label}`;
+  }
+  if (page.total === 0 || page.items.length === 0) {
+    return `Showing 0 of ${formatCount(page.total)} ${label}`;
+  }
+  const start = page.offset + 1;
+  const end = Math.min(page.offset + page.items.length, page.total);
+  if (start === end && page.total === 1) {
+    return `Showing 1 of 1 ${label}`;
+  }
+  return `Showing ${formatCount(start)}–${formatCount(end)} of ${formatCount(page.total)} ${label}`;
+}
+
+function CvssChip({ cvss }: { cvss: Advisory['cvss'] }) {
+  const styles = useStyles2(getStyles);
+  if (!cvss) {
+    return <span className={styles.subtle}>{EM_DASH}</span>;
+  }
+  return (
+    <span className={styles.cvssChip} title={cvss.vector ?? undefined}>
+      <span className={styles.cvssScore}>{cvss.baseScore.toFixed(1)}</span>
+      {cvss.version ? <span className={styles.cvssVersion}>v{cvss.version}</span> : null}
+    </span>
+  );
+}
+
+function SeverityText({ severity }: { severity: string }) {
+  const theme = useTheme2();
+  const styles = useStyles2(getStyles);
+  return (
+    <span className={styles.severityText} style={{ color: getSeverityColor(theme, severity) }}>
+      {severity}
+    </span>
+  );
+}
 
 function defaultSortOrder(tab: VulnerabilitiesTab): 'asc' | 'desc' {
   if (tab === 'diagnostics') {
@@ -383,11 +430,12 @@ function VulnerabilitiesPage() {
   const advisoryColumns: Array<DataTableColumn<Advisory>> = [
     {
       key: 'id',
-      header: 'Advisory',
+      header: 'CVE ID',
       sortKey: 'id',
+      width: '18%',
       render: (row) => (
         <div>
-          <strong>{row.displayId}</strong>
+          <strong className={styles.cveId}>{row.displayId}</strong>
           {row.aliases.length > 0 ? <div className={styles.subtle}>Aliases: {row.aliases.join(', ')}</div> : null}
           {row.conflictingEvidence ? <div className={styles.warningText}>Conflicting evidence flagged</div> : null}
         </div>
@@ -397,49 +445,60 @@ function VulnerabilitiesPage() {
       key: 'severity',
       header: 'Severity',
       sortKey: 'severity',
-      render: (row) => <SeverityBadge severity={row.severity} />,
+      render: (row) => <SeverityText severity={row.severity} />,
     },
     {
       key: 'cvss',
       header: 'CVSS',
       sortKey: 'cvss',
-      render: (row) =>
-        row.cvss ? (
-          <span title={row.cvss.vector ?? undefined}>
-            {row.cvss.baseScore} {row.cvss.version ? `(v${row.cvss.version})` : ''}
-          </span>
-        ) : (
-          EM_DASH
-        ),
+      render: (row) => <CvssChip cvss={row.cvss} />,
     },
     {
-      key: 'packages',
-      header: 'Packages',
-      render: (row) => row.packageCount,
+      key: 'component',
+      header: 'Component',
+      render: (row) => (
+        <div>
+          <span>{row.packageCount}</span> <span className={styles.subtle}>package{row.packageCount === 1 ? '' : 's'}</span>
+          <div className={styles.subtle}>{row.findings} finding{row.findings === 1 ? '' : 's'}</div>
+        </div>
+      ),
     },
     {
-      key: 'fixes',
-      header: 'Fix breakdown',
-      render: (row) => <FixBreakdown fixes={row.fixes} />,
+      key: 'fix',
+      header: 'Fix version',
+      render: (row) => (
+        <div>
+          {row.fixes.available > 0 ? (
+            <div className={styles.fixAvailable}>
+              {row.fixes.available} available
+            </div>
+          ) : row.fixes.unavailable > 0 ? (
+            <div className={styles.subtle}>{row.fixes.unavailable} unavailable</div>
+          ) : (
+            <div className={styles.subtle}>Unknown</div>
+          )}
+          {row.fixes.unknown > 0 && row.fixes.available > 0 ? (
+            <div className={styles.subtle}>{row.fixes.unknown} unknown</div>
+          ) : null}
+        </div>
+      ),
     },
     {
-      key: 'images',
-      header: 'Images',
+      key: 'assets',
+      header: 'Affected assets',
       sortKey: 'affectedImages',
-      render: (row) => row.affectedImages,
-    },
-    {
-      key: 'workloads',
-      header: 'Workloads',
-      sortKey: 'affectedWorkloads',
-      render: (row) => row.affectedWorkloads,
+      render: (row) => (
+        <span className={styles.assetsText}>
+          Images: <strong>{row.affectedImages}</strong> | Workloads: <strong>{row.affectedWorkloads}</strong>
+        </span>
+      ),
     },
     {
       key: 'scan',
       header: 'Latest scan',
       sortKey: 'lastScanAt',
       hideOnNarrow: true,
-      render: (row) => formatDateTime(row.lastScanAt),
+      render: (row) => <span className={styles.scanTime}>{formatDateTime(row.lastScanAt)}</span>,
     },
   ];
 
@@ -659,6 +718,12 @@ function VulnerabilitiesPage() {
 
   const contentReady = Boolean(meta && (summary || data)) && !conflictStopped;
 
+  const introCount =
+    tab === 'advisories'
+      ? currentPage?.total ?? summary?.counts?.uniqueAdvisories ?? null
+      : currentPage?.total ?? null;
+  const introEntity = TAB_ENTITY_LABELS[tab];
+
   return (
     <PluginPage>
       <div className={styles.page}>
@@ -682,6 +747,21 @@ function VulnerabilitiesPage() {
             <ErrorState error={dataError} onRetry={retry} title="Could not load table rows" compact />
           </div>
         ) : null}
+
+        <div className={styles.armoTabs}>
+          <TabsBar>
+            {TABS.map((item) => (
+              <Tab
+                key={item}
+                label={TAB_LABELS[item]}
+                active={tab === item}
+                onChangeTab={() => changeTab(item)}
+                data-testid={`vuln-tab-${item}`}
+              />
+            ))}
+          </TabsBar>
+        </div>
+
         <ScopeBar
           domain="vulnerabilities"
           namespaceChoices={namespaceChoices}
@@ -693,6 +773,8 @@ function VulnerabilitiesPage() {
           onKindsChange={(values) => updateParams({ kind: values })}
           search={search}
           onSearchChange={(value) => updateParams({ search: value })}
+          searchLabel="Search"
+          searchPlaceholder="Search CVEs, packages, workloads…"
           showVulnerabilityFilters={tab !== 'diagnostics'}
           severityChoices={summary?.severityChoices ?? null}
           selectedSeverities={severities}
@@ -705,17 +787,26 @@ function VulnerabilitiesPage() {
           refreshing={summaryLoading}
         />
 
-        <TabsBar>
-          {TABS.map((item) => (
-            <Tab
-              key={item}
-              label={TAB_LABELS[item]}
-              active={tab === item}
-              onChangeTab={() => changeTab(item)}
-              data-testid={`vuln-tab-${item}`}
-            />
-          ))}
-        </TabsBar>
+        <div className={styles.introLine} role="status">
+          <span className={styles.introIcon} aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path
+                d="M8 1.5a4.25 4.25 0 0 0-2.6 7.61c.37.28.6.7.6 1.16v.23h4v-.23c0-.46.23-.88.6-1.16A4.25 4.25 0 0 0 8 1.5Z"
+                stroke="currentColor"
+                strokeWidth="1.2"
+              />
+              <path d="M6.5 12.5h3M7 14.25h2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span>
+            Displaying <strong>{introCount === null ? EM_DASH : formatCount(introCount)}</strong> {introEntity}. Use the
+            filters to prioritize those that pose a real risk to your organization.
+          </span>
+        </div>
+
+        {tab === 'advisories' ? (
+          <VulnerabilityStatsCard summary={summary} loading={summaryLoading} />
+        ) : null}
 
         {!contentReady ? (
           summaryLoading ? (
@@ -726,12 +817,12 @@ function VulnerabilitiesPage() {
         ) : null}
 
         {tab === 'advisories' && contentReady ? (
-          <>
+          <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'advisories' ? data.page.items : []}
               columns={advisoryColumns}
               getRowId={(row) => row.id}
-              caption="Advisory rows, one per primary advisory. Expanding a row loads details and child pages."
+              caption={showingCaption('CVEs', data?.tab === 'advisories' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
               expandedRowIds={currentExpanded.advisories}
@@ -759,16 +850,16 @@ function VulnerabilitiesPage() {
                 loading={dataLoading}
               />
             ) : null}
-          </>
+          </div>
         ) : null}
 
         {tab === 'workloads' && contentReady ? (
-          <>
+          <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'workloads' ? data.page.items : []}
               columns={workloadColumns}
               getRowId={(row) => row.id}
-              caption="Workloads with observed container records in the selected scope."
+              caption={showingCaption('Workloads', data?.tab === 'workloads' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
               expandedRowIds={currentExpanded.workloads}
@@ -796,16 +887,16 @@ function VulnerabilitiesPage() {
                 loading={dataLoading}
               />
             ) : null}
-          </>
+          </div>
         ) : null}
 
         {tab === 'images' && contentReady ? (
-          <>
+          <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'images' ? data.page.items : []}
               columns={imageColumns}
               getRowId={(row) => row.id}
-              caption="Verified image identities in the selected scope."
+              caption={showingCaption('Images', data?.tab === 'images' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
               expandedRowIds={currentExpanded.images}
@@ -833,16 +924,16 @@ function VulnerabilitiesPage() {
                 loading={dataLoading}
               />
             ) : null}
-          </>
+          </div>
         ) : null}
 
         {tab === 'namespaces' && contentReady ? (
-          <>
+          <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'namespaces' ? data.page.items : []}
               columns={namespaceColumns}
               getRowId={(row) => row.id}
-              caption="Authorized namespace aggregates over visible associations."
+              caption={showingCaption('Namespaces', data?.tab === 'namespaces' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
               rowLabel={(row) => row.name}
@@ -861,11 +952,11 @@ function VulnerabilitiesPage() {
                 loading={dataLoading}
               />
             ) : null}
-          </>
+          </div>
         ) : null}
 
         {tab === 'diagnostics' && contentReady ? (
-          <>
+          <div className={styles.tablePanel}>
             <div className={styles.diagnosticsFilter}>
               <label className={styles.inlineLabel}>
                 <span>Diagnostic status</span>
@@ -889,7 +980,7 @@ function VulnerabilitiesPage() {
               rows={data?.tab === 'diagnostics' ? data.page.items : []}
               columns={diagnosticColumns}
               getRowId={(row) => row.id}
-              caption="Scoped observations and diagnostic reasons."
+              caption={showingCaption('Diagnostic records', data?.tab === 'diagnostics' ? data.page : null)}
               sort={sortState}
               onSortChange={handleSortChange}
               rowLabel={(row) => row.reason}
@@ -913,7 +1004,7 @@ function VulnerabilitiesPage() {
                 loading={dataLoading}
               />
             ) : null}
-          </>
+          </div>
         ) : null}
       </div>
     </PluginPage>
@@ -965,6 +1056,128 @@ const getStyles = (theme: GrafanaTheme2) => ({
     margin-bottom: ${theme.spacing(1)};
   `,
   subtle: css`
+    color: ${theme.colors.text.secondary};
+    font-size: ${theme.typography.bodySmall.fontSize};
+  `,
+  armoTabs: css`
+    display: flex;
+    align-items: center;
+
+    [role='tablist'] {
+      display: inline-flex;
+      width: auto;
+      gap: 0;
+      border: 1px solid ${theme.colors.border.medium};
+      border-radius: ${theme.shape.radius.default};
+      overflow: hidden;
+      background: ${theme.colors.background.primary};
+    }
+
+    [role='tablist'] > div {
+      margin: 0;
+      border-right: 1px solid ${theme.colors.border.medium};
+    }
+
+    [role='tablist'] > div:last-child {
+      border-right: none;
+    }
+
+    [role='tablist'] button {
+      border: none;
+      border-radius: 0;
+      margin: 0;
+      padding: ${theme.spacing(0.75, 2)};
+      background: transparent;
+      color: ${theme.colors.text.secondary};
+      font-weight: ${theme.typography.fontWeightMedium};
+      font-size: ${theme.typography.bodySmall.fontSize};
+    }
+
+    [role='tablist'] button[aria-selected='true'] {
+      background: ${theme.colors.primary.main};
+      color: ${theme.colors.primary.contrastText};
+    }
+
+    [role='tablist'] button:hover:not([aria-selected='true']) {
+      color: ${theme.colors.text.primary};
+      background: ${theme.colors.action.hover};
+    }
+
+    [role='tablist'] button:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: -2px;
+    }
+  `,
+  introLine: css`
+    display: flex;
+    align-items: center;
+    gap: ${theme.spacing(1)};
+    color: ${theme.colors.text.secondary};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    padding: ${theme.spacing(0.25, 0)};
+  `,
+  introIcon: css`
+    display: inline-flex;
+    align-items: center;
+    color: ${theme.colors.primary.text};
+    flex: 0 0 auto;
+
+    svg {
+      display: block;
+    }
+  `,
+  tablePanel: css`
+    padding: ${theme.spacing(1.5)};
+    border: 1px solid ${theme.colors.border.weak};
+    border-radius: ${theme.shape.radius.default};
+    background: ${theme.colors.background.primary};
+    box-shadow: ${theme.shadows.z1};
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing(1.5)};
+  `,
+  cveId: css`
+    font-family: ${theme.typography.fontFamilyMonospace};
+    font-size: ${theme.typography.body.fontSize};
+    font-weight: ${theme.typography.fontWeightMedium};
+    letter-spacing: -0.01em;
+  `,
+  severityText: css`
+    font-weight: ${theme.typography.fontWeightMedium};
+    white-space: nowrap;
+  `,
+  cvssChip: css`
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: ${theme.shape.radius.default};
+    overflow: hidden;
+    border: 1px solid ${theme.colors.border.medium};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    line-height: 1;
+    white-space: nowrap;
+  `,
+  cvssScore: css`
+    padding: ${theme.spacing(0.375, 0.75)};
+    background: ${theme.colors.primary.main};
+    color: ${theme.colors.primary.contrastText};
+    font-weight: ${theme.typography.fontWeightMedium};
+    font-variant-numeric: tabular-nums;
+  `,
+  cvssVersion: css`
+    padding: ${theme.spacing(0.375, 0.5)};
+    background: ${theme.colors.action.selected};
+    color: ${theme.colors.text.primary};
+    font-variant-numeric: tabular-nums;
+  `,
+  fixAvailable: css`
+    color: ${theme.colors.success.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+  `,
+  assetsText: css`
+    white-space: nowrap;
+  `,
+  scanTime: css`
+    white-space: nowrap;
     color: ${theme.colors.text.secondary};
     font-size: ${theme.typography.bodySmall.fontSize};
   `,

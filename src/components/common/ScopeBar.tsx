@@ -28,11 +28,17 @@ function MultiCheckboxFilter({ label, choices, selected, onChange, loading }: Mu
     return Array.from(map.entries()).map(([value, optionLabel]) => ({ value, label: optionLabel }));
   }, [choices, selected]);
 
-  const summary = selected.length === 0 ? `${label}: All authorized` : `${label}: ${selected.join(', ')}`;
+  const summary = selected.length === 0 ? 'All authorized' : selected.length === 1 ? selected[0] : `${selected.length} selected`;
 
   return (
     <details className={styles.details}>
-      <summary className={styles.summary}>{summary}</summary>
+      <summary className={styles.summary} title={selected.length > 0 ? `${label}: ${selected.join(', ')}` : undefined}>
+        <span className={styles.filterLabel}>{label}</span>
+        <span className={styles.filterValue}>{summary}</span>
+        <span className={styles.filterCaret} aria-hidden="true">
+          ▾
+        </span>
+      </summary>
       <div className={styles.checkList} role="group" aria-label={`${label} filter`}>
         {loading ? <span className={styles.muted}>Loading choices…</span> : null}
         {!loading && options.length === 0 ? <span className={styles.muted}>No authorized choices</span> : null}
@@ -193,6 +199,11 @@ export function ScopeBar({
   return (
     <section className={styles.scopeBar} aria-label={`${domainLabel} scope and filters`}>
       <div className={styles.topRow}>
+        <span className={styles.filterIcon} aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M2 4h12M4.5 8h7M6.5 12h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+        </span>
         <div className={styles.scopeControls}>
           <MultiCheckboxFilter
             label="Namespaces"
@@ -312,25 +323,27 @@ const getStyles = (theme: GrafanaTheme2) => ({
   scopeBar: css`
     display: flex;
     flex-direction: column;
-    gap: ${theme.spacing(1.5)};
-    padding: ${theme.spacing(1.5)};
-    border: 1px solid ${theme.colors.border.weak};
-    border-radius: ${theme.shape.radius.default};
-    background: ${theme.colors.background.primary};
-    margin-bottom: ${theme.spacing(2)};
+    gap: ${theme.spacing(1)};
+    margin-bottom: ${theme.spacing(0.5)};
   `,
   topRow: css`
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: ${theme.spacing(1)};
-    align-items: flex-start;
+    align-items: center;
+  `,
+  filterIcon: css`
+    display: inline-flex;
+    align-items: center;
+    color: ${theme.colors.text.secondary};
+    flex: 0 0 auto;
   `,
   scopeControls: css`
     display: flex;
     flex-wrap: wrap;
-    gap: ${theme.spacing(1)};
-    align-items: flex-end;
+    gap: ${theme.spacing(0.75)};
+    align-items: center;
     flex: 1 1 360px;
   `,
   actions: css`
@@ -341,26 +354,48 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
   details: css`
     position: relative;
-    min-width: 170px;
-    max-width: 320px;
+    min-width: 150px;
+    max-width: 280px;
   `,
   summary: css`
     cursor: pointer;
-    padding: ${theme.spacing(0.75, 1)};
+    padding: ${theme.spacing(0.5, 1)};
     border: 1px solid ${theme.colors.border.medium};
     border-radius: ${theme.shape.radius.default};
     background: ${theme.colors.background.primary};
     color: ${theme.colors.text.primary};
     font-size: ${theme.typography.bodySmall.fontSize};
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 320px;
+    max-width: 280px;
+    display: flex;
+    align-items: center;
+    gap: ${theme.spacing(0.75)};
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
 
     &:focus-visible {
       outline: 2px solid ${theme.colors.primary.main};
       outline-offset: 2px;
     }
+  `,
+  filterLabel: css`
+    color: ${theme.colors.text.secondary};
+    font-size: ${theme.typography.bodySmall.fontSize};
+  `,
+  filterValue: css`
+    color: ${theme.colors.text.primary};
+    font-weight: ${theme.typography.fontWeightMedium};
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1 1 auto;
+  `,
+  filterCaret: css`
+    color: ${theme.colors.text.secondary};
+    font-size: 10px;
+    flex: 0 0 auto;
   `,
   checkList: css`
     position: absolute;
@@ -385,12 +420,14 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
   searchLabel: css`
     display: flex;
-    flex-direction: column;
-    gap: ${theme.spacing(0.5)};
+    flex-direction: row;
+    align-items: center;
+    gap: ${theme.spacing(0.75)};
     font-size: ${theme.typography.bodySmall.fontSize};
     color: ${theme.colors.text.secondary};
-    flex: 1 1 240px;
-    min-width: 200px;
+    flex: 0 1 280px;
+    min-width: 220px;
+    max-width: 300px;
   `,
   clearInput: css`
     border: none;
@@ -409,7 +446,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: ${theme.spacing(1.5)};
+    gap: ${theme.spacing(1)};
   `,
   severityGroup: css`
     display: flex;
@@ -420,7 +457,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     display: inline-flex;
     align-items: center;
     gap: ${theme.spacing(0.5)};
-    padding: ${theme.spacing(0.5, 1)};
+    padding: ${theme.spacing(0.375, 0.875)};
     border: 1px solid ${theme.colors.border.medium};
     border-radius: ${theme.shape.radius.pill};
     background: ${theme.colors.background.secondary};

@@ -62,7 +62,13 @@ function AccessibleTextTable({ items, title, unitLabel }: { items: ChartItem[]; 
   );
 }
 
-export function AccessibleDonut({ items, title, unitLabel, ariaLabel }: ChartProps) {
+export function AccessibleDonut({
+  items,
+  title,
+  unitLabel,
+  ariaLabel,
+  showLegend = true,
+}: ChartProps & { showLegend?: boolean }) {
   const theme = useTheme2();
   const styles = useStyles2(getStyles);
   const fallback = fallbackColors(theme);
@@ -106,8 +112,9 @@ export function AccessibleDonut({ items, title, unitLabel, ariaLabel }: ChartPro
             <span className={styles.donutUnit}>{unitLabel}</span>
           </div>
         </div>
-        <ul className={styles.legend}>
-          {items.map((item, index) => {
+        {showLegend ? (
+          <ul className={styles.legend}>
+            {items.map((item, index) => {
             const value = item.value;
             const share = total > 0 && value !== null ? formatPercent((value / total) * 100) : EM_DASH;
             return (
@@ -123,8 +130,9 @@ export function AccessibleDonut({ items, title, unitLabel, ariaLabel }: ChartPro
                 </span>
               </li>
             );
-          })}
-        </ul>
+            })}
+          </ul>
+        ) : null}
       </div>
       <figcaption className={styles.caption}>
         {title} (unit: {unitLabel})
