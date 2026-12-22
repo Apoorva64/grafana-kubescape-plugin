@@ -77,7 +77,7 @@ describe('Vulnerability detail pages', () => {
     const imageLink = await screen.findByRole('link', { name: /sha256:/i });
     expect(imageLink).toHaveAttribute(
       'href',
-      expect.stringContaining('/a/kubescape-security-app/vulnerabilities/images/img-1?namespace=shop')
+      expect.stringContaining('/a/apoorva64-kubescape-app/vulnerabilities/images/img-1?namespace=shop')
     );
   });
 
@@ -115,7 +115,7 @@ describe('Vulnerability detail pages', () => {
     const workloadLink = await screen.findByRole('link', { name: /frontend/i });
     expect(workloadLink).toHaveAttribute(
       'href',
-      expect.stringContaining('/a/kubescape-security-app/vulnerabilities/workloads/wl-1')
+      expect.stringContaining('/a/apoorva64-kubescape-app/vulnerabilities/workloads/wl-1')
     );
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Images' })).toBeInTheDocument());
   });

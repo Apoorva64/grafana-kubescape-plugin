@@ -143,7 +143,7 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		return nil, nil, nil, &APIError{Kind: ErrKindMalformed, Code: "request_build_failed"}
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "kubescape-security-app/read-only")
+	req.Header.Set("User-Agent", "apoorva64-kubescape-app/read-only")
 	resp, err := c.http.Do(req)
 	if err != nil {
 		telemetry.ObserveKubernetesRequest(resource, strings.ToLower(method), purpose, 0, reqStart)

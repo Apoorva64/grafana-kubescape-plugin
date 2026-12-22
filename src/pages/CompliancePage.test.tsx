@@ -193,7 +193,7 @@ describe('CompliancePage', () => {
     const evidenceLink = screen.getByRole('link', { name: /View evidence for eval-1/i });
     expect(evidenceLink).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/evaluations/eval-1'
+      '/a/apoorva64-kubescape-app/compliance/evaluations/eval-1'
     );
     const evidenceCalls = parsedCalls(mock).filter((entry) => entry.url.pathname.includes('/evidence'));
     expect(evidenceCalls.length).toBe(0);
@@ -248,13 +248,13 @@ describe('CompliancePage', () => {
     renderPage('/compliance?tab=controls&namespace=shop&framework=nsaframework');
     expect(await screen.findByRole('link', { name: 'C-0057' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'Resources' }));
     expect(await screen.findByRole('link', { name: 'frontend' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
     );
   });
 });

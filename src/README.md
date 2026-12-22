@@ -6,7 +6,7 @@ Read-only Grafana app plugin for Kubescape Storage vulnerability and compliance 
 
 - Grafana 13.2.0 or newer with app backend support.
 - Kubescape Storage `spdx.softwarecomposition.kubescape.io/v1beta1` with generated scan records.
-- A deployment-owned profile mounted at `/etc/kubescape-security-app/profile.yaml` and a read-only Kubernetes identity.
+- A deployment-owned profile mounted at `/etc/apoorva64-kubescape-app/profile.yaml` and a read-only Kubernetes identity.
 
 ## Features
 

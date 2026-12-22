@@ -347,7 +347,7 @@ func newTestSyncer(t *testing.T, fake *fakeStorage, mutate func(*policy.Profile)
 	t.Cleanup(server.Close)
 	yaml := `profileId: sync-test
 clusterId: cluster-sync
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: in-cluster
 kubescapeNamespace: kubescape

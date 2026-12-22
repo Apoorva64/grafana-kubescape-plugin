@@ -93,9 +93,9 @@ Both generators are deterministic for identical input. Do not edit generated fil
 ## Local install
 
 1. Build both frontend and backend. The plugin directory must contain `plugin.json`, frontend assets (`module.js` etc.) and the `gpx_backend` executable.
-2. Copy/package `dist/` as Grafana plugin ID `kubescape-security-app`:
-   - For self-hosted/unsigned development, set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=kubescape-security-app` and use a development Grafana instance.
+2. Copy/package `dist/` as Grafana plugin ID `apoorva64-kubescape-app`:
+   - For self-hosted/unsigned development, set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` and use a development Grafana instance.
    - For distribution, sign the plugin through the supported Grafana signing process; do not use unsigned builds in shared production.
-3. Mount the deployment profile at the fixed operator path `/etc/kubescape-security-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
+3. Mount the deployment profile at the fixed operator path `/etc/apoorva64-kubescape-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
 4. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 5. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).

@@ -44,7 +44,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	t.Helper()
 	yaml := `profileId: api-test
 clusterId: cluster-api
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: in-cluster
 kubescapeNamespace: kubescape

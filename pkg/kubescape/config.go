@@ -46,7 +46,7 @@ func BuildRESTConfig(p *policy.Profile) (*rest.Config, error) {
 	// The adapter owns a single explicit token bucket; disable client-go's own.
 	cfg.QPS = 0
 	cfg.Burst = 0
-	cfg.UserAgent = "kubescape-security-app/read-only"
+	cfg.UserAgent = "apoorva64-kubescape-app/read-only"
 	cfg.Impersonate = rest.ImpersonationConfig{}
 	return cfg, nil
 }

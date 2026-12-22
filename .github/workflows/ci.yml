@@ -200,7 +200,7 @@ jobs:
       - name: Docker logs
         if: ${{ always() && steps.run-tests.outcome == 'failure' }}
         run: |
-          docker logs kubescape-security-app >& grafana-server.log
+          docker logs apoorva64-kubescape-app >& grafana-server.log
 
       - name: Stop grafana docker
         run: docker compose down

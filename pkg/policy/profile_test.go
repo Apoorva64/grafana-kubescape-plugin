@@ -14,7 +14,7 @@ func validYAML(kubePath string, allowedRoot string) string {
 	}
 	return `profileId: test-profile
 clusterId: lab-01
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: ` + map[bool]string{true: "mounted-kubeconfig", false: "in-cluster"}[kubePath != ""] + `
 kubescapeNamespace: kubescape
@@ -141,7 +141,7 @@ func TestProfileRejectionsT23(t *testing.T) {
 		{"bad sync", func(s string) string { return s + "sync:\n  vmsIntervalSeconds: 1\n" }},
 		{"bad limits", func(s string) string { return s + "limits:\n  requestsPerSecond: 999\n" }},
 		{"wrong app id", func(s string) string {
-			return strings.Replace(s, "appId: kubescape-security-app", "appId: other-app", 1)
+			return strings.Replace(s, "appId: apoorva64-kubescape-app", "appId: other-app", 1)
 		}},
 		{"empty grafana namespace", func(s string) string {
 			return strings.Replace(s, "grafanaNamespace: default", "grafanaNamespace: \"\"", 1)

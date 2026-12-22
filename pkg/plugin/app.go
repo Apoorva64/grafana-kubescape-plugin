@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	defaultProfilePath = "/etc/kubescape-security-app/profile.yaml"
+	defaultProfilePath = "/etc/apoorva64-kubescape-app/profile.yaml"
 	profilePathEnv     = "KUBESCAPE_SECURITY_PROFILE"
 	profilePollEvery   = 15 * time.Second
 	disposeTimeout     = 5 * time.Second
@@ -170,7 +170,7 @@ func buildRuntime(profile *policy.Profile) (*runtime, error) {
 	engine := query.New(profile, mgr)
 	handler := api.NewHandler(profile, engine, mgr, sync, identityFromContext)
 	handler.SetAudit(func(event, outcome string) {
-		log.DefaultLogger.Info("kubescape-security-app audit", "event", event, "outcome", outcome)
+		log.DefaultLogger.Info("apoorva64-kubescape-app audit", "event", event, "outcome", outcome)
 	})
 	mux := httpNewServeMux(handler)
 	return &runtime{

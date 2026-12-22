@@ -6,7 +6,7 @@
 |---|---|
 | Status | Proposed implementation baseline. Supersedes the supplied v2.0 draft. |
 | Repository and destination | `grafana-kubescape-plugin` · recommended repository location `docs/SPEC.md` |
-| Plugin | `kubescape-security-app` · Grafana app with a Go backend and React pages |
+| Plugin | `apoorva64-kubescape-app` · Grafana app with a Go backend and React pages |
 | Runtime | One configured cluster per Grafana app instance and organization. Read-only access to Kubescape Storage through the Kubernetes API. |
 | Primary deployment | Self-hosted Grafana. No additional application service, database, external cache, telemetry store or SaaS account. |
 | Contract | Resource API `/v1`. Companion file [kubescape-security.openapi.yaml](kubescape-security.openapi.yaml) defines the wire types. Specification revision and API version change independently. |
@@ -733,7 +733,7 @@ A bounded preview must declare how many elements exist or whether some were omit
 
 ### 12.1 Transport
 
-Base path under the Grafana deployment root is `/api/plugins/kubescape-security-app/resources/v1`. Resolve it through Grafana's runtime so deployments under a URL subpath work. Inside the Go HTTP adapter, mount `/v1/...`. All routes below are relative to that base. GET has no request body. Responses are JSON. No native datasource, external API key or browser-side Kubernetes token is required.
+Base path under the Grafana deployment root is `/api/plugins/apoorva64-kubescape-app/resources/v1`. Resolve it through Grafana's runtime so deployments under a URL subpath work. Inside the Go HTTP adapter, mount `/v1/...`. All routes below are relative to that base. GET has no request body. Responses are JSON. No native datasource, external API key or browser-side Kubernetes token is required.
 
 The companion OpenAPI 3.1 file specifies required fields, nullability, parameters, defaults and response models. This document governs data semantics, filtering and failure policy. A mismatch between the two is a release defect. Additive optional fields are compatible within v1. Changing the counting unit, removing a field, or reinterpreting a filter requires an explicit migration.
 

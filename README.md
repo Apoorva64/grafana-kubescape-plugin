@@ -1,6 +1,6 @@
 # Kubescape Security for Grafana
 
-`kubescape-security-app` is a self-hosted Grafana app plugin with a Go backend and React pages. It presents **Vulnerabilities**, **Compliance** and deployment status from read-only Kubescape Storage manifests served by the Kubernetes aggregated API (`spdx.softwarecomposition.kubescape.io/v1beta1`). All user-facing reads come from immutable in-memory snapshots reconciled in the background; navigation, filtering, expansion and detail requests never call Kubernetes.
+`apoorva64-kubescape-app` is a self-hosted Grafana app plugin with a Go backend and React pages. It presents **Vulnerabilities**, **Compliance** and deployment status from read-only Kubescape Storage manifests served by the Kubernetes aggregated API (`spdx.softwarecomposition.kubescape.io/v1beta1`). All user-facing reads come from immutable in-memory snapshots reconciled in the background; navigation, filtering, expansion and detail requests never call Kubernetes.
 
 The implementation contract is [`docs/SPEC.md`](docs/SPEC.md) Revision 3.0 and [`docs/kubescape-security.openapi.yaml`](docs/kubescape-security.openapi.yaml). One Grafana app instance, organization and deployment profile represents one cluster. No database, Redis, Prometheus, external SaaS account or extra application service is required.
 
@@ -23,23 +23,23 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for repository layout, prerequisites, b
 
 Install the signed plugin in Grafana, then:
 
-1. Mount the deployment profile at the fixed operator path `/etc/kubescape-security-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
+1. Mount the deployment profile at the fixed operator path `/etc/apoorva64-kubescape-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
 2. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 3. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).
 
 The page routes are:
-   - `/a/kubescape-security-app/overview` (default; vulnerability and compliance statistics)
-   - `/a/kubescape-security-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)
-   - `/a/kubescape-security-app/vulnerabilities/cves/{id}` (dedicated CVE details with Packages, Images, Workloads and Namespaces inverse views)
-   - `/a/kubescape-security-app/vulnerabilities/images/{id}` (dedicated image details with CVEs, Workloads, Findings, Exposures and Namespaces)
-   - `/a/kubescape-security-app/vulnerabilities/workloads/{id}` (dedicated workload details with Containers, Images, CVEs, Findings and Exposures)
-   - `/a/kubescape-security-app/vulnerabilities/namespaces/{name}` (dedicated namespace details with CVEs, Workloads, Images and Diagnostics)
-   - `/a/kubescape-security-app/vulnerabilities/diagnostics/{id}` (dedicated diagnostic record view)
-   - `/a/kubescape-security-app/compliance` (statistics, framework cards and Controls/Resources/Evaluations tables)
-   - `/a/kubescape-security-app/compliance/controls/{id}` (dedicated control details with an inverse Evaluations view)
-   - `/a/kubescape-security-app/compliance/resources/{id}` (dedicated resource details with related targets and an inverse Evaluations view)
-   - `/a/kubescape-security-app/compliance/evaluations/{id}` (dedicated evaluation details with sanitized evidence records)
-   - `/plugins/kubescape-security-app` (configuration)
+   - `/a/apoorva64-kubescape-app/overview` (default; vulnerability and compliance statistics)
+   - `/a/apoorva64-kubescape-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/cves/{id}` (dedicated CVE details with Packages, Images, Workloads and Namespaces inverse views)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/images/{id}` (dedicated image details with CVEs, Workloads, Findings, Exposures and Namespaces)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/workloads/{id}` (dedicated workload details with Containers, Images, CVEs, Findings and Exposures)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/namespaces/{name}` (dedicated namespace details with CVEs, Workloads, Images and Diagnostics)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/diagnostics/{id}` (dedicated diagnostic record view)
+   - `/a/apoorva64-kubescape-app/compliance` (statistics, framework cards and Controls/Resources/Evaluations tables)
+   - `/a/apoorva64-kubescape-app/compliance/controls/{id}` (dedicated control details with an inverse Evaluations view)
+   - `/a/apoorva64-kubescape-app/compliance/resources/{id}` (dedicated resource details with related targets and an inverse Evaluations view)
+   - `/a/apoorva64-kubescape-app/compliance/evaluations/{id}` (dedicated evaluation details with sanitized evidence records)
+   - `/plugins/apoorva64-kubescape-app` (configuration)
 
 Configuration `jsonData` accepts only `{"clusterName":"..."}` (optional plain-text label up to 80 characters). Legacy connection fields, uploads, paths, executable credentials and unknown settings are rejected.
 
@@ -49,7 +49,7 @@ See [`deploy/profile.example.yaml`](deploy/profile.example.yaml) for a complete 
 
 | Field | Behavior |
 |---|---|
-| `profileId`, `clusterId`, `appId` | Required stable IDs. `appId` must be `kubescape-security-app`. |
+| `profileId`, `clusterId`, `appId` | Required stable IDs. `appId` must be `apoorva64-kubescape-app`. |
 | `grafanaNamespace` | Exact trusted Grafana context namespace. Mismatch denies all resource requests. |
 | `connectionMode` | `in-cluster` or `mounted-kubeconfig` (production). `dev-local` is compiled out unless built with `-tags devlocal` in an isolated development build. |
 | `kubescapeNamespace` | Default `kubescape`; used for report namespace fallback, not as a target namespace grant. |
@@ -104,7 +104,7 @@ No `watch`, mutation verbs, pods, secrets, nodes, token issuance or `operatorcom
 
 ## Resource API
 
-Base path under Grafana: `/api/plugins/kubescape-security-app/resources/v1`. Responses use `Cache-Control: no-store` and `application/json`. The complete wire contract is in `docs/kubescape-security.openapi.yaml`.
+Base path under Grafana: `/api/plugins/apoorva64-kubescape-app/resources/v1`. Responses use `Cache-Control: no-store` and `application/json`. The complete wire contract is in `docs/kubescape-security.openapi.yaml`.
 
 - Vulnerability routes under `/vulnerabilities` (`summary`, `ranking`, `cves`, `cves/{id}`, child `packages`/`images`/`workloads`, `images`, `workloads`, `workloads/{id}/containers`, `findings`, `exposures`, `namespaces`, `diagnostics`)
 - Compliance routes under `/compliance` (`summary`, `frameworks`, `controls`, `resources`, `evaluations`, `evaluations/{id}/evidence`)

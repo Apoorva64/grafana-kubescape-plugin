@@ -114,7 +114,7 @@ users:
 	profilePath := filepath.Join(dir, "profile.yaml")
 	profileYAML := `profileId: live-test
 clusterId: cluster-live
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: mounted-kubeconfig
 kubescapeNamespace: kubescape

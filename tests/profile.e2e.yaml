@@ -2,7 +2,7 @@
 # so the plugin starts and serves empty/initializing states without a cluster.
 profileId: e2e-test
 clusterId: e2e-cluster
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: mounted-kubeconfig
 kubescapeNamespace: kubescape

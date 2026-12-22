@@ -43,9 +43,9 @@ describe('Components/App', () => {
     });
 
     props = {
-      basename: 'a/kubescape-security-app',
+      basename: 'a/apoorva64-kubescape-app',
       meta: {
-        id: 'kubescape-security-app',
+        id: 'apoorva64-kubescape-app',
         name: 'Kubescape Security',
         type: PluginType.app,
         enabled: true,

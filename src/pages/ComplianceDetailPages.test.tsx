@@ -114,11 +114,11 @@ describe('Compliance detail pages', () => {
     const resourceLink = await screen.findByRole('link', { name: /Deployment shop\/frontend/ });
     expect(resourceLink).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
     );
     expect(screen.getByRole('link', { name: 'View evidence' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/evaluations/eval-1?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/evaluations/eval-1?namespace=shop&framework=nsaframework'
     );
     const evaluationUrl = parsedCalls(mock)
       .map((call) => call.url)
@@ -152,13 +152,13 @@ describe('Compliance detail pages', () => {
     expect(await screen.findByRole('heading', { name: 'Deployment shop/frontend' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Service shop/frontend-svc' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/resources/res-2?namespace=shop'
+      '/a/apoorva64-kubescape-app/compliance/resources/res-2?namespace=shop'
     );
 
     fireEvent.click(screen.getByRole('tab', { name: 'Evaluations' }));
     expect(await screen.findByRole('link', { name: 'C-0057' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/controls/C-0057?namespace=shop'
+      '/a/apoorva64-kubescape-app/compliance/controls/C-0057?namespace=shop'
     );
     const evaluationUrl = parsedCalls(mock)
       .map((call) => call.url)
@@ -193,11 +193,11 @@ describe('Compliance detail pages', () => {
     expect(await screen.findByText('Details withheld')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'C-0057' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
     );
     expect(screen.getByRole('link', { name: 'Deployment shop/frontend' })).toHaveAttribute(
       'href',
-      '/a/kubescape-security-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
+      '/a/apoorva64-kubescape-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
     );
     const evidenceCalls = parsedCalls(mock).filter((call) => call.url.pathname.includes('/evidence'));
     expect(evidenceCalls.length).toBe(0);

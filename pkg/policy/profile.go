@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	PluginID = "kubescape-security-app"
+	PluginID = "apoorva64-kubescape-app"
 
 	ConnectionInCluster   = "in-cluster"
 	ConnectionMounted     = "mounted-kubeconfig"
@@ -229,7 +229,7 @@ func (p *Profile) Validate() error {
 		return errors.New("clusterId is required and must be a stable identifier")
 	}
 	if p.AppID != PluginID {
-		return errors.New("appId must match kubescape-security-app")
+		return errors.New("appId must match apoorva64-kubescape-app")
 	}
 	if !validNamespace(p.GrafanaNamespace) {
 		return errors.New("grafanaNamespace is required and must be an exact trusted namespace")

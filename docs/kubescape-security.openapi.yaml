@@ -8,7 +8,7 @@ info:
     The scope and all relevant filters accompany drill-downs. Data pages use the summary revision. Operations
     affect only the receiving replica. No route initiates a Kubescape scan.
 servers:
-- url: /api/plugins/kubescape-security-app/resources/v1
+- url: /api/plugins/apoorva64-kubescape-app/resources/v1
   description: Default root deployment. Prefix with the Grafana subpath when configured.
 security:
 - grafanaSession: []

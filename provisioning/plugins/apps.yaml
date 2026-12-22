@@ -1,7 +1,7 @@
 apiVersion: 1
 
 apps:
-  - type: 'kubescape-security-app'
+  - type: 'apoorva64-kubescape-app'
     org_id: 1
     org_name: 'Default'
     disabled: false

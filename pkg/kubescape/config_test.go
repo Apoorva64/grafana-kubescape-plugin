@@ -24,7 +24,7 @@ func profileForKubeconfig(t *testing.T, dir, path, mode string) *policy.Profile 
 	cred := "credential:\n  kubeconfigPath: " + path + "\n  context: test\n  allowedRoot: " + dir + "\n"
 	yaml := `profileId: test
 clusterId: lab
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: ` + mode + `
 ` + cred + `policyGeneration: "1"
@@ -113,7 +113,7 @@ func TestInClusterRejectsKubeconfig(t *testing.T) {
 	dir := t.TempDir()
 	yaml := `profileId: test
 clusterId: lab
-appId: kubescape-security-app
+appId: apoorva64-kubescape-app
 grafanaNamespace: default
 connectionMode: in-cluster
 credential:

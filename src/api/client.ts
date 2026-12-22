@@ -43,7 +43,7 @@ import {
   Id,
 } from './types';
 
-export const API_BASE_URL = '/api/plugins/kubescape-security-app/resources/v1';
+export const API_BASE_URL = '/api/plugins/apoorva64-kubescape-app/resources/v1';
 
 const FALLBACK_MESSAGES: Record<string, string> = {
   invalid_request: 'The request was rejected. Check the selected filters.',
