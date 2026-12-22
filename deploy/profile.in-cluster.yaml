@@ -1,0 +1,81 @@
+# Deployment-owned profile for Grafana running inside Kubernetes with an
+# automatically mounted service account token.
+#
+# The Kubernetes pod receives:
+#   /var/run/secrets/kubernetes.io/serviceaccount/token
+#   /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+#   /var/run/secrets/kubernetes.io/serviceaccount/namespace
+# and KUBERNETES_SERVICE_HOST / KUBERNETES_SERVICE_PORT. connectionMode:
+# in-cluster reads that projected token and preserves token rotation; do not
+# configure a credential/kubeconfig block or mount a kubeconfig file.
+#
+# Requirements:
+# - Run the Grafana workload with serviceAccountName: grafana-kubescape-reader
+# - Keep automountServiceAccountToken enabled (Kubernetes default)
+# - Apply the read-only RBAC from deploy/rbac.yaml to that service account
+# - Replace grafanaNamespace and the namespace ceiling/bindings below with
+#   the exact namespace and inventory scope approved for your deployment
+#
+# This example disables optional WCS evidence collection (summary-only). If
+# evidenceMode is changed to sanitized, also grant get/list on
+# workloadconfigurationscans in RBAC and keep the WCS rule in deploy/rbac.yaml.
+profileId: security-lab
+clusterId: lab-01
+appId: apoorva64-kubescape-app
+# Must exactly match the trusted Grafana plugin context namespace.
+grafanaNamespace: observability
+connectionMode: in-cluster
+kubescapeNamespace: kubescape
+displayName: Kubernetes Cluster
+policyGeneration: "1"
+namespaceCeiling:
+  - observability
+  - default
+  - shop
+  - payments
+  - kubescape
+bindings:
+  - role: Admin
+    namespaces:
+      - observability
+      - default
+      - shop
+      - payments
+      - kubescape
+    clusterScoped: true
+    unrestricted: true
+    operate: true
+evidenceMode: disabled # sanitized or disabled; disabled keeps summaries and catalog guidance only
+sync:
+  vmsIntervalSeconds: 60
+  vmIntervalSeconds: 120
+  wcssIntervalSeconds: 120
+  wcsIntervalSeconds: 120
+  discoveryIntervalSeconds: 900
+  revalidationSeconds: 900
+  staleServeSeconds: 1800
+  oldScanSeconds: 86400
+  initialPassBudgetSeconds: 600
+  regularPassBudgetSeconds: 180
+  enrichmentSliceSeconds: 30
+  syncCooldownSeconds: 60
+limits:
+  requestsPerSecond: 10
+  burst: 20
+  getWorkers: 4
+  heavyGetWorkers: 2
+  enrichmentWorkers: 1
+  listPageSize: 200
+  maxObjectsPerSource: 20000
+  maxListPageBytes: 16777216
+  maxObjectBytes: 33554432
+  maxConcurrentDecodeBytes: 67108864
+  healthTimeoutSeconds: 5
+  listTimeoutSeconds: 15
+  getTimeoutSeconds: 30
+  queryTimeoutSeconds: 5
+  maxResponseBytes: 2097152
+  maxRequestTargetBytes: 8192
+  maxSyncBodyBytes: 1024
+  queryConcurrency: 16
+  queryWaiters: 32
