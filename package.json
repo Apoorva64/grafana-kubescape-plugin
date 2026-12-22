@@ -79,5 +79,9 @@
     "react-router-dom": "^6.22.0",
     "rxjs": "7.8.2"
   },
-  "packageManager": "npm@10.9.9"
+  "packageManager": "npm@10.9.9",
+  "overrides": {
+    "jsdom": "31.0.1",
+    "@types/jsdom": "30.0.0"
+  }
 }
