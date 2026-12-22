@@ -5,7 +5,7 @@ import { Button, useStyles2, useTheme2 } from '@grafana/ui';
 import { FindingCounts, FixCounts, Package, QueryParams, SeverityCounts, Target } from '../../api/types';
 import { EM_DASH, resourcesLabel } from '../../utils/format';
 import { compactParams } from '../../utils/urlState';
-import { getSeverityColor } from '../common/severity';
+import { getSeverityBackground, getSeverityBorder, getSeverityColor } from '../common/severity';
 
 export type DrilldownContext = {
   revision: string;
@@ -24,9 +24,9 @@ export function FixBreakdown({ fixes }: { fixes: FixCounts | null | undefined })
   }
   return (
     <span className={styles.fixList}>
-      <span className={styles.fixAvailable}>Available: {fixes.available}</span>
-      <span className={styles.fixUnavailable}>Unavailable: {fixes.unavailable}</span>
-      <span className={styles.fixUnknown}>Unknown: {fixes.unknown}</span>
+      <span className={`${styles.fixItem} ${styles.fixAvailable}`}>Available: {fixes.available}</span>
+      <span className={`${styles.fixItem} ${styles.fixUnavailable}`}>Unavailable: {fixes.unavailable}</span>
+      <span className={`${styles.fixItem} ${styles.fixUnknown}`}>Unknown: {fixes.unknown}</span>
     </span>
   );
 }
@@ -57,17 +57,18 @@ export function SeveritySummary({
   }
   return (
     <span className={styles.severityList}>
-      {nonZero.map(([label, value], index) => (
-        <React.Fragment key={label}>
-          {index > 0 ? (
-            <span className={styles.severitySeparator} aria-hidden="true">
-              {' · '}
-            </span>
-          ) : null}
-          <span className={styles.severityItem} style={{ color: getSeverityColor(theme, label) }}>
-            {label}: {value}
-          </span>
-        </React.Fragment>
+      {nonZero.map(([label, value]) => (
+        <span
+          key={label}
+          className={styles.severityItem}
+          style={{
+            color: getSeverityColor(theme, label),
+            backgroundColor: getSeverityBackground(theme, label),
+            borderColor: getSeverityBorder(theme, label),
+          }}
+        >
+          {label}: {value}
+        </span>
       ))}
     </span>
   );
@@ -135,32 +136,53 @@ const stylesMuted = css`
 
 const getStyles = (theme: GrafanaTheme2) => ({
   severityList: css`
-    display: inline;
-    line-height: 1.6;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ${theme.spacing(0.375)};
   `,
   severityItem: css`
+    display: inline-flex;
+    align-items: center;
+    padding: ${theme.spacing(0.25, 0.75)};
+    border: 1px solid transparent;
+    border-radius: ${theme.shape.radius.default};
+    font-size: ${theme.typography.bodySmall.fontSize};
     font-weight: ${theme.typography.fontWeightMedium};
-    white-space: nowrap;
-  `,
-  severitySeparator: css`
-    color: ${theme.colors.text.secondary};
+    line-height: ${theme.typography.bodySmall.lineHeight};
     white-space: nowrap;
   `,
   fixList: css`
-    display: flex;
-    flex-direction: column;
-    gap: ${theme.spacing(0.25)};
-    white-space: nowrap;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ${theme.spacing(0.375)};
+  `,
+  fixItem: css`
+    display: inline-flex;
+    align-items: center;
+    padding: ${theme.spacing(0.25, 0.75)};
+    border: 1px solid transparent;
+    border-radius: ${theme.shape.radius.default};
+    font-size: ${theme.typography.bodySmall.fontSize};
     font-weight: ${theme.typography.fontWeightMedium};
+    line-height: ${theme.typography.bodySmall.lineHeight};
+    white-space: nowrap;
   `,
   fixAvailable: css`
     color: ${theme.colors.success.text};
+    background: ${theme.colors.success.transparent};
+    border-color: ${theme.colors.success.border};
   `,
   fixUnavailable: css`
     color: ${theme.colors.error.text};
+    background: ${theme.colors.error.transparent};
+    border-color: ${theme.colors.error.border};
   `,
   fixUnknown: css`
     color: ${theme.colors.text.secondary};
+    background: ${theme.colors.background.secondary};
+    border-color: ${theme.colors.border.medium};
   `,
   muted: css`
     color: ${theme.colors.text.secondary};
