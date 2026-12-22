@@ -135,9 +135,9 @@ function CveDetailPage() {
       header: 'Image',
       render: (row) => (
         <a
+          className={`${styles.link} ${styles.mono}`}
           href={imageDetailHref(row.id, detailScope)}
           title={row.digest}
-          style={{ fontFamily: 'monospace', fontWeight: 500 }}
         >
           {shortDigest(row.digest)}
         </a>
@@ -162,7 +162,7 @@ function CveDetailPage() {
       key: 'workload',
       header: 'Workload',
       render: (row) => (
-        <a href={workloadDetailHref(row.id, detailScope)}>
+        <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
         </a>
       ),
@@ -179,7 +179,7 @@ function CveDetailPage() {
     {
       key: 'name',
       header: 'Namespace',
-      render: (row) => <a href={namespaceDetailHref(row.name, detailScope)}>{row.name}</a>,
+      render: (row) => <a className={styles.link} href={namespaceDetailHref(row.name, detailScope)}>{row.name}</a>,
     },
     {
       key: 'advisories',
@@ -389,7 +389,7 @@ function CveDetailPage() {
                       {detailData.references.map((reference, index) => (
                         <li key={`${reference}-${index}`}>
                           {isSafeHttpsUrl(reference) ? (
-                            <a href={reference} target="_blank" rel="noopener noreferrer">
+                            <a className={styles.link} href={reference} target="_blank" rel="noopener noreferrer">
                               {reference}
                             </a>
                           ) : (

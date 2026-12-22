@@ -137,7 +137,7 @@ function ImageDetailPage() {
       header: 'CVE ID',
       sortKey: 'id',
       render: (row) => (
-        <a href={cveDetailHref(row.id, detailScope)} style={{ fontFamily: 'monospace', fontWeight: 500 }}>
+        <a className={`${styles.link} ${styles.mono}`} href={cveDetailHref(row.id, detailScope)}>
           {row.displayId}
         </a>
       ),
@@ -164,7 +164,7 @@ function ImageDetailPage() {
       key: 'workload',
       header: 'Workload',
       render: (row) => (
-        <a href={workloadDetailHref(row.id, detailScope)}>
+        <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
         </a>
       ),
@@ -182,7 +182,7 @@ function ImageDetailPage() {
     {
       key: 'advisory',
       header: 'CVE / advisory',
-      render: (row) => <a href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
+      render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
     },
     { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },
     { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
@@ -202,7 +202,7 @@ function ImageDetailPage() {
       key: 'workload',
       header: 'Workload',
       render: (row) => (
-        <a href={workloadDetailHref(row.workload.id, detailScope)}>
+        <a className={styles.link} href={workloadDetailHref(row.workload.id, detailScope)}>
           <TargetCell target={row.workload} />
         </a>
       ),
@@ -211,7 +211,7 @@ function ImageDetailPage() {
     {
       key: 'advisory',
       header: 'CVE / advisory',
-      render: (row) => <a href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryId}</a>,
+      render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryId}</a>,
     },
     { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     { key: 'inUse', header: 'In use', render: (row) => formatBoolean(row.inUse) },
@@ -222,7 +222,7 @@ function ImageDetailPage() {
     {
       key: 'name',
       header: 'Namespace',
-      render: (row) => <a href={namespaceDetailHref(row.name, detailScope)}>{row.name}</a>,
+      render: (row) => <a className={styles.link} href={namespaceDetailHref(row.name, detailScope)}>{row.name}</a>,
     },
     {
       key: 'counts',

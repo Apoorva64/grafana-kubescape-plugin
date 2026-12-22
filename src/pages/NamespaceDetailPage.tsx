@@ -135,7 +135,7 @@ function NamespaceDetailPage() {
       key: 'id',
       header: 'CVE ID',
       render: (row) => (
-        <a href={cveDetailHref(row.id, detailScope)} style={{ fontFamily: 'monospace', fontWeight: 500 }}>
+        <a className={`${styles.link} ${styles.mono}`} href={cveDetailHref(row.id, detailScope)}>
           {row.displayId}
         </a>
       ),
@@ -158,7 +158,7 @@ function NamespaceDetailPage() {
       key: 'workload',
       header: 'Workload',
       render: (row) => (
-        <a href={workloadDetailHref(row.id, detailScope)}>
+        <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
         </a>
       ),
@@ -176,7 +176,7 @@ function NamespaceDetailPage() {
       key: 'digest',
       header: 'Image',
       render: (row) => (
-        <a href={imageDetailHref(row.id, detailScope)} title={row.digest} style={{ fontFamily: 'monospace', fontWeight: 500 }}>
+        <a className={`${styles.link} ${styles.mono}`} href={imageDetailHref(row.id, detailScope)} title={row.digest}>
           {shortDigest(row.digest)}
         </a>
       ),
@@ -192,7 +192,7 @@ function NamespaceDetailPage() {
     {
       key: 'outcome',
       header: 'Status',
-      render: (row) => <a href={diagnosticDetailHref(row.id, detailScope)}>{row.outcome}</a>,
+      render: (row) => <a className={styles.link} href={diagnosticDetailHref(row.id, detailScope)}>{row.outcome}</a>,
     },
     {
       key: 'target',

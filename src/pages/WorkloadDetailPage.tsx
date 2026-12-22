@@ -136,7 +136,7 @@ function WorkloadDetailPage() {
       header: 'Image',
       render: (row) =>
         row.imageId ? (
-          <a href={imageDetailHref(row.imageId, detailScope)} title={row.imageReference ?? row.imageId}>
+          <a className={styles.link} href={imageDetailHref(row.imageId, detailScope)} title={row.imageReference ?? row.imageId}>
             {row.imageReference ?? shortDigest(row.imageId)}
           </a>
         ) : (
@@ -159,7 +159,7 @@ function WorkloadDetailPage() {
       key: 'digest',
       header: 'Image',
       render: (row) => (
-        <a href={imageDetailHref(row.id, detailScope)} title={row.digest} style={{ fontFamily: 'monospace', fontWeight: 500 }}>
+        <a className={`${styles.link} ${styles.mono}`} href={imageDetailHref(row.id, detailScope)} title={row.digest}>
           {shortDigest(row.digest)}
         </a>
       ),
@@ -175,7 +175,7 @@ function WorkloadDetailPage() {
       key: 'id',
       header: 'CVE ID',
       render: (row) => (
-        <a href={cveDetailHref(row.id, detailScope)} style={{ fontFamily: 'monospace', fontWeight: 500 }}>
+        <a className={`${styles.link} ${styles.mono}`} href={cveDetailHref(row.id, detailScope)}>
           {row.displayId}
         </a>
       ),
@@ -195,7 +195,7 @@ function WorkloadDetailPage() {
     {
       key: 'advisory',
       header: 'CVE / advisory',
-      render: (row) => <a href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
+      render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
     },
     { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },
     { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
@@ -213,12 +213,12 @@ function WorkloadDetailPage() {
     {
       key: 'advisory',
       header: 'CVE / advisory',
-      render: (row) => <a href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryId}</a>,
+      render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryId}</a>,
     },
     {
       key: 'image',
       header: 'Image',
-      render: (row) => <a href={imageDetailHref(row.imageId, detailScope)}>{shortDigest(row.imageId)}</a>,
+      render: (row) => <a className={styles.link} href={imageDetailHref(row.imageId, detailScope)}>{shortDigest(row.imageId)}</a>,
     },
     { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     { key: 'inUse', header: 'In use', render: (row) => formatBoolean(row.inUse) },

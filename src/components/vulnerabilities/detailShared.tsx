@@ -151,6 +151,20 @@ const getStyles = (theme: GrafanaTheme2) => ({
     justify-content: space-between;
     gap: ${theme.spacing(1)};
   `,
+  link: css`
+    color: ${theme.colors.primary.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: 2px;
+    }
+  `,
   backLink: css`
     display: inline-flex;
     align-items: center;

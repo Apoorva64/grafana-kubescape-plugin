@@ -116,7 +116,7 @@ function DiagnosticDetailPage() {
               <DetailFact label="Container">{data.containerName ?? EM_DASH}</DetailFact>
               <DetailFact label="Target">
                 {data.target ? (
-                  <a href={workloadDetailHref(data.target.id, detailScope)}>
+                  <a className={styles.link} href={workloadDetailHref(data.target.id, detailScope)}>
                     {resourcesLabel(data.target.kind, data.target.namespace, data.target.name)}
                   </a>
                 ) : (

@@ -477,7 +477,7 @@ function VulnerabilitiesPage() {
       header: 'Kind / name',
       sortKey: 'name',
       render: (row) => (
-        <a href={workloadDetailHref(row.id, detailScope)}>
+        <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
         </a>
       ),
@@ -539,7 +539,11 @@ function VulnerabilitiesPage() {
       sortKey: 'name',
       render: (row) => (
         <div>
-          <a title={row.digest} className={styles.mono} href={imageDetailHref(row.id, detailScope)}>
+          <a
+            title={row.digest}
+            className={`${styles.link} ${styles.mono}`}
+            href={imageDetailHref(row.id, detailScope)}
+          >
             {shortDigest(row.digest)}
           </a>{' '}
           <span className={styles.inlineAction}>
@@ -647,7 +651,11 @@ function VulnerabilitiesPage() {
       key: 'outcome',
       header: 'Status',
       sortKey: 'outcome',
-      render: (row) => <a href={diagnosticDetailHref(row.id, detailScope)}>{row.outcome}</a>,
+      render: (row) => (
+        <a className={styles.link} href={diagnosticDetailHref(row.id, detailScope)}>
+          {row.outcome}
+        </a>
+      ),
     },
     {
       key: 'target',
@@ -1065,6 +1073,20 @@ const getStyles = (theme: GrafanaTheme2) => ({
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing(1.5)};
+  `,
+  link: css`
+    color: ${theme.colors.primary.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: 2px;
+    }
   `,
   cveId: css`
     font-family: ${theme.typography.fontFamilyMonospace};
