@@ -119,9 +119,7 @@ function CveDetailPage() {
 
   const detailData = detail.data?.data;
   const title = detailData?.displayId || id || 'CVE details';
-  const freshness = scope.meta
-    ? `Freshness: ${scope.meta.scanAge} · Last sync: ${scope.meta.lastSyncAt ? formatDateTime(scope.meta.lastSyncAt) : 'No successful sync'}`
-    : '';
+  const freshness = scope.meta ? `Freshness: ${scope.meta.scanAge}` : '';
 
   const packageColumns: Array<DataTableColumn<PackageVariantPage['items'][number]>> = [
     { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },

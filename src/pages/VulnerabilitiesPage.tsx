@@ -29,7 +29,6 @@ import { DataTable, DataTableColumn, SortState } from '../components/common/Data
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
-import { MetaHeader } from '../components/common/MetaHeader';
 import { DataPagination } from '../components/common/Pagination';
 import { ScopeBar } from '../components/common/ScopeBar';
 import { StatusBanner } from '../components/common/StatusBanner';
@@ -318,8 +317,10 @@ function VulnerabilitiesPage() {
     loadSummary,
     loadData,
     onConflictReset: resetPage,
+    keepPreviousData: true,
   });
 
+  const renderedTab = data?.tab ?? tab;
 
   const activeFilters = useMemo(() => {
     const values: string[] = [];
@@ -341,11 +342,11 @@ function VulnerabilitiesPage() {
     if (search) {
       values.push(`Search: ${search}`);
     }
-    if (tab === 'diagnostics' && diagnosticStatus) {
+    if (renderedTab === 'diagnostics' && diagnosticStatus) {
       values.push(`Diagnostic status: ${diagnosticStatus}`);
     }
     return values;
-  }, [namespaces, kinds, severities, fixable, inUse, search, tab, diagnosticStatus]);
+  }, [namespaces, kinds, severities, fixable, inUse, search, renderedTab, diagnosticStatus]);
 
   const clearFilters = () => {
     updateParams({
@@ -371,9 +372,8 @@ function VulnerabilitiesPage() {
     }
   };
 
-
   const detailScope = { namespace: namespaces, kind: kinds };
-  const currentPage = data && data.tab === tab ? data.page : null;
+  const currentPage = data ? data.page : null;
   const sortState: SortState = { field: sort, order };
 
   const emptyForTab = (title: string) => {
@@ -685,22 +685,15 @@ function VulnerabilitiesPage() {
   const contentReady = Boolean(meta && (summary || data)) && !conflictStopped;
 
   const introCount =
-    tab === 'advisories'
+    renderedTab === 'advisories'
       ? currentPage?.total ?? summary?.counts?.uniqueAdvisories ?? null
       : currentPage?.total ?? null;
-  const introEntity = TAB_ENTITY_LABELS[tab];
+  const introEntity = TAB_ENTITY_LABELS[renderedTab];
 
   return (
     <PluginPage>
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
-        <MetaHeader
-          meta={meta}
-          clusterName={summary?.clusterName}
-          selectedNamespaces={namespaces}
-          selectedKinds={kinds}
-          title="Kubescape Security — Vulnerabilities"
-        />
         <StatusBanner
           meta={meta}
           error={summaryError || (!meta ? dataError : null)}
@@ -722,7 +715,7 @@ function VulnerabilitiesPage() {
               <Tab
                 key={item}
                 label={TAB_LABELS[item]}
-                active={tab === item}
+                active={renderedTab === item}
                 onChangeTab={() => changeTab(item)}
                 data-testid={`vuln-tab-${item}`}
               />
@@ -743,7 +736,7 @@ function VulnerabilitiesPage() {
           onSearchChange={(value) => updateParams({ search: value })}
           searchLabel="Search"
           searchPlaceholder="Search CVEs, packages, workloads…"
-          showVulnerabilityFilters={tab !== 'diagnostics'}
+          showVulnerabilityFilters={renderedTab !== 'diagnostics'}
           severityChoices={summary?.severityChoices ?? null}
           selectedSeverities={severities}
           onSeveritiesChange={(values) => updateParams({ severity: values })}
@@ -780,7 +773,7 @@ function VulnerabilitiesPage() {
           ) : null
         ) : null}
 
-        {tab === 'advisories' && contentReady ? (
+        {renderedTab === 'advisories' && contentReady ? (
           <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'advisories' ? data.page.items : []}
@@ -808,7 +801,7 @@ function VulnerabilitiesPage() {
           </div>
         ) : null}
 
-        {tab === 'workloads' && contentReady ? (
+        {renderedTab === 'workloads' && contentReady ? (
           <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'workloads' ? data.page.items : []}
@@ -836,7 +829,7 @@ function VulnerabilitiesPage() {
           </div>
         ) : null}
 
-        {tab === 'images' && contentReady ? (
+        {renderedTab === 'images' && contentReady ? (
           <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'images' ? data.page.items : []}
@@ -864,7 +857,7 @@ function VulnerabilitiesPage() {
           </div>
         ) : null}
 
-        {tab === 'namespaces' && contentReady ? (
+        {renderedTab === 'namespaces' && contentReady ? (
           <div className={styles.tablePanel}>
             <DataTable
               rows={data?.tab === 'namespaces' ? data.page.items : []}
@@ -892,7 +885,7 @@ function VulnerabilitiesPage() {
           </div>
         ) : null}
 
-        {tab === 'diagnostics' && contentReady ? (
+        {renderedTab === 'diagnostics' && contentReady ? (
           <div className={styles.tablePanel}>
             <div className={styles.diagnosticsFilter}>
               <label className={styles.inlineLabel}>

@@ -8,6 +8,7 @@ import {
   makeMeta,
   makeVulnSummary,
   makeVulnSummaryResponse,
+  makeWorkloadPage,
 } from '../testUtils/fixtures';
 import { apiErrorReply, installFetchMock, MockFetchOptions } from '../testUtils/mockFetch';
 import VulnerabilitiesPage from './VulnerabilitiesPage';
@@ -81,6 +82,51 @@ describe('VulnerabilitiesPage', () => {
     const criticalChip = screen.getByRole('button', { name: /Critical/i });
     expect(criticalChip).toHaveTextContent('—');
     expect(criticalChip).not.toHaveTextContent(/Critical0/);
+  });
+
+  test('keeps the current rows visible while switching tabs and does not refresh the summary', async () => {
+    const deferred: { resolve?: (reply: { data: unknown }) => void } = {};
+    const mock = installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves')) {
+        return { data: makeAdvisoryPage() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/workloads')) {
+        return new Promise((resolve) => {
+          deferred.resolve = resolve;
+        });
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    renderPage();
+    expect(await screen.findByText('ADV-1')).toBeInTheDocument();
+    const initialSummaryCalls = parsedCalls(mock).filter((call) =>
+      call.url.pathname.endsWith('/v1/vulnerabilities/summary')
+    ).length;
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Workloads' }));
+
+    await waitFor(() => {
+      expect(deferred.resolve).toBeDefined();
+    });
+    // The previous table remains rendered while the next tab loads, so the
+    // page does not collapse or jump to the top.
+    expect(screen.getByText('ADV-1')).toBeInTheDocument();
+
+    const afterSwitchSummaryCalls = parsedCalls(mock).filter((call) =>
+      call.url.pathname.endsWith('/v1/vulnerabilities/summary')
+    ).length;
+    expect(afterSwitchSummaryCalls).toBe(initialSummaryCalls);
+
+    deferred.resolve?.({ data: makeWorkloadPage() });
+    expect(await screen.findByText(/frontend/)).toBeInTheDocument();
+    expect(screen.queryByText('ADV-1')).not.toBeInTheDocument();
   });
 
   test('toggles severity chips and requests summary with the existing revision', async () => {

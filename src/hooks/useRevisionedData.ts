@@ -13,6 +13,8 @@ export type RevisionedDataOptions<TSummary, TData> = {
   loadData?: (revision: string, signal: AbortSignal) => Promise<TData>;
   /** Called once when a revision conflict resets pagination. */
   onConflictReset?: () => void;
+  /** Keep the previous rows visible while a tab/page/filter change loads. */
+  keepPreviousData?: boolean;
 };
 
 export type RevisionedDataResult<TSummary, TData> = {
@@ -43,7 +45,15 @@ export type RevisionedDataResult<TSummary, TData> = {
 export function useRevisionedData<TSummary, TData>(
   options: RevisionedDataOptions<TSummary, TData>
 ): RevisionedDataResult<TSummary, TData> {
-  const { scopeKey, summaryKey = '', dataKey = '', loadSummary, loadData, onConflictReset } = options;
+  const {
+    scopeKey,
+    summaryKey = '',
+    dataKey = '',
+    loadSummary,
+    loadData,
+    onConflictReset,
+    keepPreviousData = false,
+  } = options;
 
   const loadersRef = useRef({ loadSummary, loadData, onConflictReset });
 
@@ -160,7 +170,7 @@ export function useRevisionedData<TSummary, TData>(
       setSummaryError(null);
     }
     if (dataNeeded) {
-      if (resolvedDataIdentityRef.current !== dataIdentity) {
+      if (!keepPreviousData && resolvedDataIdentityRef.current !== dataIdentity) {
         setData(null);
       }
       setDataLoading(true);
@@ -239,11 +249,10 @@ export function useRevisionedData<TSummary, TData>(
           return false;
         }
         resolvedDataIdentityRef.current = null;
-        if (handleAuthFailure(apiError)) {
-          setData(null);
-          setDataError(apiError);
-          return false;
-        }
+        // Never leave stale rows from a previous tab/filter visible after a
+        // failed request; error state must be explicit and fail closed.
+        setData(null);
+        handleAuthFailure(apiError);
         setDataError(apiError);
         return false;
       }
@@ -316,6 +325,7 @@ export function useRevisionedData<TSummary, TData>(
     dataIdentity,
     refreshNonce,
     bootstrapNonce,
+    keepPreviousData,
     clearAll,
     triggerConflict,
   ]);

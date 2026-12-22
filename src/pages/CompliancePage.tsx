@@ -29,7 +29,6 @@ import { DataTable, DataTableColumn, SortState } from '../components/common/Data
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
-import { MetaHeader } from '../components/common/MetaHeader';
 import { DataPagination } from '../components/common/Pagination';
 import { DebouncedSearch, ScopeBar } from '../components/common/ScopeBar';
 import { SeverityBadge } from '../components/common/SeverityBadge';
@@ -265,7 +264,10 @@ function CompliancePage() {
     loadSummary,
     loadData,
     onConflictReset: resetPage,
+    keepPreviousData: true,
   });
+
+  const renderedTab = data?.tab ?? tab;
 
   const frameworks = useLazyData<FrameworkPage>(
     meta?.revision ? `frameworks|${meta.revision}|${scopeKey}` : '',
@@ -334,10 +336,10 @@ function CompliancePage() {
     framework: framework || undefined,
   };
   const drawerRevision = meta?.revision || '';
-  const currentPage = data && data.tab === tab ? data.page : null;
+  const currentPage = data ? data.page : null;
   const sortState: SortState = { field: sort, order };
   const contentReady = Boolean(meta && (summary || data)) && !conflictStopped;
-  const statusOptions = tab === 'evaluations' ? EVALUATION_RESULTS : RESULTS;
+  const statusOptions = renderedTab === 'evaluations' ? EVALUATION_RESULTS : RESULTS;
 
   const controlColumns: Array<DataTableColumn<Control>> = [
     { key: 'status', header: 'Result', sortKey: 'status', render: (row) => row.status },
@@ -524,13 +526,6 @@ function CompliancePage() {
     <PluginPage>
       <div className={styles.page}>
         <AppNav current="compliance" />
-        <MetaHeader
-          meta={meta}
-          clusterName={summary?.clusterName}
-          selectedNamespaces={namespaces}
-          selectedKinds={kinds}
-          title="Kubescape Security — Compliance"
-        />
         <StatusBanner
           meta={meta}
           error={summaryError || (!meta ? dataError : null)}
@@ -585,7 +580,7 @@ function CompliancePage() {
             <Tab
               key={item}
               label={TAB_LABELS[item]}
-              active={tab === item}
+              active={renderedTab === item}
               onChangeTab={() => changeTab(item)}
               data-testid={`compliance-tab-${item}`}
             />
@@ -636,7 +631,7 @@ function CompliancePage() {
 
         {!contentReady && summaryLoading ? null : null}
 
-        {tab === 'controls' && contentReady ? (
+        {renderedTab === 'controls' && contentReady ? (
           <>
             <DataTable
               rows={data?.tab === 'controls' ? data.page.items : []}
@@ -669,7 +664,7 @@ function CompliancePage() {
           </>
         ) : null}
 
-        {tab === 'resources' && contentReady ? (
+        {renderedTab === 'resources' && contentReady ? (
           <>
             <DataTable
               rows={data?.tab === 'resources' ? data.page.items : []}
@@ -702,7 +697,7 @@ function CompliancePage() {
           </>
         ) : null}
 
-        {tab === 'evaluations' && contentReady ? (
+        {renderedTab === 'evaluations' && contentReady ? (
           <>
             <DataTable
               rows={data?.tab === 'evaluations' ? data.page.items : []}

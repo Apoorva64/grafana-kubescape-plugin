@@ -1,4 +1,4 @@
-import { of, throwError } from 'rxjs';
+import { from, mergeMap, Observable, of, throwError } from 'rxjs';
 
 export type MockFetchOptions = {
   url: string;
@@ -14,7 +14,7 @@ export type MockReply = {
   cancelled?: boolean;
 };
 
-export type FetchHandler = (options: MockFetchOptions, url: URL) => MockReply;
+export type FetchHandler = (options: MockFetchOptions, url: URL) => MockReply | Promise<MockReply>;
 
 export function apiErrorReply(
   status: number,
@@ -29,33 +29,40 @@ export function apiErrorReply(
   };
 }
 
+function replyToObservable(reply: MockReply, options: MockFetchOptions): Observable<unknown> {
+  const status = reply.status ?? 200;
+  if (status >= 400 || reply.cancelled) {
+    return throwError(() => ({
+      status,
+      statusText: '',
+      data: reply.data,
+      headers: reply.headers ?? { get: () => null },
+      cancelled: reply.cancelled,
+      config: options,
+    }));
+  }
+  return of({
+    data: reply.data,
+    status,
+    statusText: '',
+    ok: true,
+    headers: reply.headers ?? { get: () => null },
+    redirected: false,
+    type: 'basic',
+    url: options.url,
+    config: options,
+  });
+}
+
 export function installFetchMock(handler: FetchHandler) {
   const mock = jest.fn((options: MockFetchOptions) => {
     const url = new URL(options.url, 'http://localhost');
     try {
       const reply = handler(options, url);
-      const status = reply.status ?? 200;
-      if (status >= 400 || reply.cancelled) {
-        return throwError(() => ({
-          status,
-          statusText: '',
-          data: reply.data,
-          headers: reply.headers ?? { get: () => null },
-          cancelled: reply.cancelled,
-          config: options,
-        }));
+      if (typeof (reply as Promise<MockReply>).then === 'function') {
+        return from(reply as Promise<MockReply>).pipe(mergeMap((resolved) => replyToObservable(resolved, options)));
       }
-      return of({
-        data: reply.data,
-        status,
-        statusText: '',
-        ok: true,
-        headers: reply.headers ?? { get: () => null },
-        redirected: false,
-        type: 'basic',
-        url: options.url,
-        config: options,
-      });
+      return replyToObservable(reply as MockReply, options);
     } catch (error) {
       return throwError(() => error);
     }

@@ -67,6 +67,7 @@ describe('Components/App', () => {
     await waitFor(() => {
       expect(screen.getByText(/Kubescape Security .* Overview/i)).toBeInTheDocument();
     });
+    expect(await screen.findByText('Newest scan')).toBeInTheDocument();
     expect(await screen.findByText(/Unique advisories/i)).toBeInTheDocument();
     expect((await screen.findAllByText(/Observed compliance/i)).length).toBeGreaterThanOrEqual(1);
   });
@@ -100,10 +101,11 @@ describe('Components/App', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Kubescape Security .* Vulnerabilities/i)).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
     });
-    expect(await screen.findByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Newest scan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kubescape Security .* Vulnerabilities/i)).not.toBeInTheDocument();
   });
 
   test('routes to the compliance page', async () => {
@@ -160,8 +162,10 @@ describe('Components/App', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Kubescape Security .* Compliance/i)).toBeInTheDocument();
+      expect(screen.getByText(/Score population uses namespaces/i)).toBeInTheDocument();
     });
     expect((await screen.findAllByText(/All observed controls/i)).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Newest scan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kubescape Security .* Compliance/i)).not.toBeInTheDocument();
   });
 });
