@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/kubescape"
 	"github.com/myorg/backend/pkg/policy"
@@ -28,8 +30,23 @@ func metaLabel(m kubescape.ObjectMetadata, key string) string {
 }
 
 func (s *Syncer) runPass(ctx context.Context, force bool) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.sync.pass",
+		attribute.Bool("kubescape.sync.force", force),
+	)
 	s.passMu.Lock()
 	defer s.passMu.Unlock()
+	defer func() {
+		result := "completed"
+		if ctx.Err() != nil {
+			result = "canceled"
+		}
+		span.SetAttributes(
+			attribute.String("kubescape.sync.result", result),
+			attribute.String("kubescape.sync.vulnerabilities_state", s.domainState(domainVuln)),
+			attribute.String("kubescape.sync.compliance_state", s.domainState(domainComp)),
+		)
+		telemetry.EndSpan(span, "")
+	}()
 
 	s.loopMu.Lock()
 	s.running = true
@@ -209,7 +226,12 @@ func (s *Syncer) observeSyncTelemetry(started time.Time, attempts map[string]tim
 	}
 }
 
-func (s *Syncer) doDiscover(ctx context.Context, now time.Time) error {
+func (s *Syncer) doDiscover(ctx context.Context, now time.Time) (err error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.sync.discover")
+	defer func() {
+		span.SetAttributes(attribute.Bool("kubescape.storage.reachable", s.reachable))
+		telemetry.EndSpan(span, errorCode(err))
+	}()
 	d, err := s.client.Discover(ctx)
 	s.checkedAt = now
 	if err != nil {
@@ -307,12 +329,28 @@ func (s *Syncer) runInventory(ctx context.Context, spec kubescape.ResourceSpec, 
 	if ctx.Err() != nil {
 		return
 	}
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.sync.inventory",
+		attribute.String("kubescape.source", string(spec.Source)),
+		attribute.String("kubescape.resource", spec.Resource),
+	)
+	var errCode string
+	var itemCount int
+	result := "ok"
+	defer func() {
+		span.SetAttributes(
+			attribute.String("kubescape.sync.result", result),
+			attribute.Int("kubescape.sync.object_count", itemCount),
+		)
+		telemetry.EndSpan(span, errCode)
+	}()
 	// A successful complete inventory starts a new authorization generation
 	// for this source; a later forbidden GET sets it again.
 	s.authDenied[spec.Source] = false
 	inv, err := s.enumerate(ctx, spec)
 	if err != nil {
 		code := errorCode(err)
+		errCode = code
+		result = "error"
 		sc.lastErrorCode = code
 		if kubescape.IsForbidden(err) {
 			if spec.Source == kubescape.SourceWCS {
@@ -326,11 +364,13 @@ func (s *Syncer) runInventory(ctx context.Context, spec kubescape.ResourceSpec, 
 		}
 		return
 	}
+	itemCount = len(inv.items)
 	if len(inv.items) == 0 && len(sc.entries) > 0 && sc.emptyConfirm == 0 {
 		staleGap := sc.lastErrorCode != "" || (sc.lastInventoryAt != nil && now.Sub(*sc.lastInventoryAt) > 3*s.intervalFor(spec.Source))
 		if staleGap {
 			sc.emptyConfirm = 1
 			sc.lastErrorCode = "inventory_empty_unconfirmed"
+			result = "empty_unconfirmed"
 			return
 		}
 	}
@@ -362,6 +402,22 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 	if len(jobs) == 0 {
 		return
 	}
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.sync.fetch",
+		attribute.String("kubescape.source", string(spec.Source)),
+		attribute.String("kubescape.resource", spec.Resource),
+		attribute.Int("kubescape.sync.jobs", len(jobs)),
+	)
+	result := "ok"
+	var errCode string
+	loadedCount, failedCount := 0, 0
+	defer func() {
+		span.SetAttributes(
+			attribute.String("kubescape.sync.result", result),
+			attribute.Int("kubescape.sync.loaded", loadedCount),
+			attribute.Int("kubescape.sync.failed", failedCount),
+		)
+		telemetry.EndSpan(span, errCode)
+	}()
 	accessDenied, needsRefresh := s.executeGets(ctx, spec, jobs)
 	if accessDenied {
 		code := "source_forbidden"
@@ -371,6 +427,8 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 				break
 			}
 		}
+		result = "access_denied"
+		errCode = code
 		sc.lastErrorCode = code
 		s.authDenied[spec.Source] = true
 		sc.entries = map[string]*entry{}
@@ -386,9 +444,11 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 		e := job.entry
 		if e.loaded && e.failureCode == "" && e.loadedFP == e.desiredFP {
 			anyLoaded = true
+			loadedCount++
 			telemetry.AddObject(string(spec.Source), "changed")
 			telemetry.AddCacheLookup(string(spec.Source), "loaded")
 		} else if e.failureCode != "" {
+			failedCount++
 			telemetry.IncRejected(string(spec.Source), e.failureCode)
 			telemetry.AddCacheLookup(string(spec.Source), "failed")
 		}
@@ -400,6 +460,9 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 		// Schedule the targeted re-inventory on the next interval rather than
 		// spinning tightly on a persistent mismatch.
 		sc.lastAttemptAt = &now
+		result = "refresh_required"
+	} else if failedCount > 0 {
+		result = "partial"
 	}
 }
 
@@ -668,12 +731,35 @@ func (s *Syncer) computeDomainHealth(now time.Time, attempts map[string]time.Tim
 }
 
 func (s *Syncer) buildAndPublish(ctx context.Context, now time.Time, attempts map[string]time.Time, haveCache bool) {
+	ctx, publishSpan := telemetry.StartSpan(ctx, "kubescape.sync.publish")
+	defer telemetry.EndSpan(publishSpan, "")
 	// Vulnerability snapshot.
 	vStart := time.Now()
+	_, vulnSpan := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
+		attribute.String("kubescape.domain", domainVuln),
+	)
 	vulnSnap, vulnWarnings, vulnGaps, vulnPartial := s.buildVulnerabilitySnapshot(attempts[domainVuln], now)
+	if vulnSnap != nil {
+		vulnSpan.SetAttributes(
+			attribute.Int("kubescape.sync.observations", len(vulnSnap.Data.Observations)),
+			attribute.Bool("kubescape.sync.partial", vulnSnap.Partial),
+		)
+	}
+	telemetry.EndSpan(vulnSpan, "")
 	telemetry.ObserveSnapshot(domainVuln, vStart)
 	cStart := time.Now()
+	_, compSpan := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
+		attribute.String("kubescape.domain", domainComp),
+	)
 	compSnap, compWarnings, compGaps, compPartial := s.buildComplianceSnapshot(attempts[domainComp], now)
+	if compSnap != nil {
+		compSpan.SetAttributes(
+			attribute.Int("kubescape.sync.evaluations", len(compSnap.Data.Evaluations)),
+			attribute.Int("kubescape.sync.resources", len(compSnap.Data.Resources)),
+			attribute.Bool("kubescape.sync.partial", compSnap.Partial),
+		)
+	}
+	telemetry.EndSpan(compSpan, "")
 	telemetry.ObserveSnapshot(domainComp, cStart)
 	if vulnSnap != nil {
 		s.store.PublishVulnerabilities(vulnSnap)

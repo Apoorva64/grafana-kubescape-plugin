@@ -351,6 +351,51 @@ with the current Grafana `role`, `contextNamespace`,
 entries with the response code/reason for 5xx responses. Set
 `GF_LOG_LEVEL=debug` if you also need Grafana's SDK/framework debug logs.
 
+## OpenTelemetry tracing
+
+The backend is instrumented with the Grafana plugin SDK's OpenTelemetry tracer.
+Enable OTLP tracing in Grafana and enable tracing for this plugin:
+
+```ini
+[tracing.opentelemetry.otlp]
+address = otel-collector:4317
+propagation = w3c
+
+[plugin.apoorva64-kubescape-app]
+tracing = true
+```
+
+For Helm, put the same sections under `grafana.ini` in values:
+
+```yaml
+grafana.ini:
+  tracing.opentelemetry.otlp:
+    address: otel-collector.observability:4317
+    propagation: w3c
+  plugin.apoorva64-kubescape-app:
+    tracing: true
+```
+
+Sampling can be configured in `[tracing.opentelemetry]` with `sampler_type`
+and `sampler_param`. Grafana passes the OTLP address and propagation settings
+to the backend plugin process at startup (Grafana filters unrelated
+environment variables from plugin subprocesses, so configure tracing through
+Grafana rather than setting environment variables only on the plugin).
+
+Instrumented spans cover:
+
+- Plugin initialization, runtime construction, profile reload and health checks.
+- Resource API requests, authorization outcomes, query execution and query
+  snapshot preparation.
+- Sync passes, discovery, source inventory/list, object fetch and snapshot
+  publication.
+- Kubernetes Storage requests (discovery, list, get and HTTP transport), with
+  W3C `traceparent` propagation on outbound requests.
+
+Span attributes use bounded route, source, domain, result/error code and count
+values only; raw URLs, namespaces, CVE/resource IDs, query values, tokens and
+object contents are not attached.
+
 ## Runbook
 
 | Symptom | First check | Safe action |

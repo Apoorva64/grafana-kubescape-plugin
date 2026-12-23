@@ -8,10 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/myorg/backend/pkg/api/dto"
 	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/policy"
 	"github.com/myorg/backend/pkg/store"
+	"github.com/myorg/backend/pkg/telemetry"
 )
 
 type evalModel struct {
@@ -58,7 +61,18 @@ func evalTargetDTO(rec domain.EvaluationRecord) dto.Target {
 	return targetDTO(t)
 }
 
-func (e *Engine) loadComplianceBase(scope *policy.Scope, p *Params) (*complianceBase, *Error) {
+func (e *Engine) loadComplianceBase(scope *policy.Scope, p *Params) (_ *complianceBase, retErr *Error) {
+	_, span := telemetry.StartSpan(p.context(), "kubescape.query.prepare",
+		attribute.String("kubescape.domain", "compliance"),
+		attribute.Int("kubescape.query.requested_namespaces", len(p.Namespaces)),
+	)
+	defer func() {
+		code := ""
+		if retErr != nil {
+			code = retErr.Code
+		}
+		telemetry.EndSpan(span, code)
+	}()
 	inv := p.inventory()
 	if err := checkScopeInventory(scope, inv); err != nil {
 		return nil, err

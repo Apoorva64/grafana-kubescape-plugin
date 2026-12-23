@@ -7,7 +7,10 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/myorg/backend/pkg/kubescape"
+	"github.com/myorg/backend/pkg/telemetry"
 )
 
 const decoderGeneration = "kubescape-storage-v0.0.451-adapter-1"
@@ -275,7 +278,27 @@ feed:
 	return accessDenied, needsRefresh
 }
 
-func (s *Syncer) fetchOne(ctx context.Context, spec kubescape.ResourceSpec, job getJob) getOutcome {
+func (s *Syncer) fetchOne(ctx context.Context, spec kubescape.ResourceSpec, job getJob) (out getOutcome) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.sync.get",
+		attribute.String("kubescape.source", string(spec.Source)),
+		attribute.String("kubescape.resource", spec.Resource),
+	)
+	attempts := 0
+	defer func() {
+		result := "ok"
+		if out.err != nil {
+			result = out.code
+		}
+		span.SetAttributes(
+			attribute.String("kubescape.sync.result", result),
+			attribute.Int("kubescape.sync.attempts", attempts),
+		)
+		code := ""
+		if out.err != nil {
+			code = out.code
+		}
+		telemetry.EndSpan(span, code)
+	}()
 	// Acquire category first so waiting heavy jobs do not hold total slots.
 	if job.heavy {
 		select {
@@ -303,6 +326,7 @@ func (s *Syncer) fetchOne(ctx context.Context, spec kubescape.ResourceSpec, job 
 	var lastErr error
 retryLoop:
 	for attempt := 0; attempt < 3; attempt++ {
+		attempts++
 		obj, err := s.client.GetObject(ctx, spec, e.meta.Namespace, e.meta.Name, e.meta.UID, e.meta.RV)
 		if err == nil {
 			return getOutcome{obj: obj}

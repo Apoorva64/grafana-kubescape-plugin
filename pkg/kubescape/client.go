@@ -3,6 +3,7 @@ package kubescape
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,10 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
 
 	"github.com/myorg/backend/pkg/policy"
 	"github.com/myorg/backend/pkg/telemetry"
@@ -121,7 +126,18 @@ func (c *Client) timeout(seconds int) time.Duration {
 	return time.Duration(seconds) * time.Second
 }
 
-func (c *Client) request(ctx context.Context, method, path string, query url.Values, timeout time.Duration, maxBytes int64, resource, purpose string) (*http.Response, *limitedReader, context.CancelFunc, error) {
+func (c *Client) request(ctx context.Context, method, path string, query url.Values, timeout time.Duration, maxBytes int64, resource, purpose string) (respOut *http.Response, lrOut *limitedReader, cancelOut context.CancelFunc, errOut error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.storage.request",
+		attribute.String("kubescape.source", resource),
+		attribute.String("http.request.method", method),
+		attribute.String("kubescape.purpose", purpose),
+	)
+	defer func() {
+		if respOut != nil {
+			span.SetAttributes(attribute.Int("http.response.status_code", respOut.StatusCode))
+		}
+		telemetry.EndSpan(span, traceErrorCode(errOut))
+	}()
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	waitStart := time.Now()
 	if err := c.limiter.Wait(reqCtx); err != nil {
@@ -144,6 +160,8 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "apoorva64-kubescape-app/read-only")
+	// Propagate W3C trace context to the Kubernetes API endpoint when sampled.
+	otel.GetTextMapPropagator().Inject(reqCtx, propagation.HeaderCarrier(req.Header))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		telemetry.ObserveKubernetesRequest(resource, strings.ToLower(method), purpose, 0, reqStart)
@@ -155,6 +173,7 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		if resp.StatusCode == http.StatusTooManyRequests {
 			telemetry.MarkThrottled(resource)
 		}
+		span.SetAttributes(attribute.Int("http.response.status_code", resp.StatusCode))
 		ae := classError(resp.StatusCode, resp.Header, resource)
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		_ = resp.Body.Close()
@@ -178,7 +197,34 @@ func classifyTransportError(ctx context.Context, err error) error {
 	return &APIError{Kind: ErrKindTransient, Code: "source_network"}
 }
 
-func (c *Client) Discover(ctx context.Context) (*Discovery, error) {
+func traceErrorCode(err error) string {
+	if err == nil {
+		return ""
+	}
+	var ae *APIError
+	if errors.As(err, &ae) && ae.Code != "" {
+		return ae.Code
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "source_timeout"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "request_canceled"
+	}
+	return "storage_error"
+}
+
+func (c *Client) Discover(ctx context.Context) (out *Discovery, err error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.storage.discover",
+		attribute.String("kubescape.source", "discovery"),
+		attribute.String("kubescape.purpose", "discovery"),
+	)
+	defer func() {
+		if err == nil && out != nil {
+			span.SetAttributes(attribute.Int("kubescape.storage.sources", len(out.Sources)))
+		}
+		telemetry.EndSpan(span, traceErrorCode(err))
+	}()
 	spec := ResourceSpec{}
 	resp, lr, cancel, err := c.request(ctx, http.MethodGet, spec.APIPath(), nil, c.timeout(c.limits.ListTimeoutSeconds), 8<<20, "discovery", "discovery")
 	if err != nil {
@@ -201,7 +247,7 @@ func (c *Client) Discover(ctx context.Context) (*Discovery, error) {
 	if payload.Kind != "" && payload.Kind != "APIResourceList" {
 		return nil, malformed("unexpected discovery kind")
 	}
-	out := &Discovery{Sources: map[Source]DiscoverySource{}}
+	out = &Discovery{Sources: map[Source]DiscoverySource{}}
 	for _, r := range Resources {
 		ds := DiscoverySource{ScopeMatches: true}
 		for _, pr := range payload.Resources {
@@ -219,7 +265,24 @@ func (c *Client) Discover(ctx context.Context) (*Discovery, error) {
 	return out, nil
 }
 
-func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, continueToken string) (*ListPage, error) {
+func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, continueToken string) (page *ListPage, err error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.storage.list",
+		attribute.String("kubescape.source", string(spec.Source)),
+		attribute.String("kubescape.purpose", "inventory"),
+	)
+	var decoded *limitedReader
+	defer func() {
+		if err == nil && page != nil {
+			span.SetAttributes(
+				attribute.Int("kubescape.storage.items", len(page.Items)),
+				attribute.Bool("kubescape.storage.has_more", page.Continue != ""),
+			)
+		}
+		if decoded != nil {
+			span.SetAttributes(attribute.Int64("kubescape.storage.decoded_bytes", decoded.used))
+		}
+		telemetry.EndSpan(span, traceErrorCode(err))
+	}()
 	if err := c.decodeBytes.Acquire(ctx, c.limits.MaxListPageBytes); err != nil {
 		return nil, err
 	}
@@ -232,6 +295,7 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 		query.Set("continue", continueToken)
 	}
 	resp, lr, cancel, err := c.request(ctx, http.MethodGet, spec.CollectionPath(namespace), query, c.timeout(c.limits.ListTimeoutSeconds), c.limits.MaxListPageBytes, string(spec.Source), "inventory")
+	decoded = lr
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +307,7 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 	if err := beginObject(dec); err != nil {
 		return nil, decodeError(err)
 	}
-	page := &ListPage{}
+	page = &ListPage{}
 	for {
 		key, closing, err := readObjectToken(dec)
 		if err != nil {
@@ -324,19 +388,31 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 	return page, nil
 }
 
-func (c *Client) GetObject(ctx context.Context, spec ResourceSpec, namespace, name, expectedUID, expectedRV string) (*Object, error) {
+func (c *Client) GetObject(ctx context.Context, spec ResourceSpec, namespace, name, expectedUID, expectedRV string) (obj *Object, err error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.storage.get",
+		attribute.String("kubescape.source", string(spec.Source)),
+		attribute.String("kubescape.purpose", "change"),
+	)
+	var decoded *limitedReader
+	defer func() {
+		if decoded != nil {
+			span.SetAttributes(attribute.Int64("kubescape.storage.decoded_bytes", decoded.used))
+		}
+		telemetry.EndSpan(span, traceErrorCode(err))
+	}()
 	if err := c.decodeBytes.Acquire(ctx, c.limits.MaxObjectBytes); err != nil {
 		return nil, err
 	}
 	defer c.decodeBytes.Release(c.limits.MaxObjectBytes)
 	resp, lr, cancel, err := c.request(ctx, http.MethodGet, spec.ObjectPath(namespace, name), nil, c.timeout(c.limits.GetTimeoutSeconds), c.limits.MaxObjectBytes, string(spec.Source), "change")
+	decoded = lr
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
 	defer func() { _ = resp.Body.Close() }()
 	defer func() { telemetry.AddDecodedBytes(string(spec.Source), "get", lr.used) }()
-	obj, err := DecodeEnvelope(lr, spec)
+	obj, err = DecodeEnvelope(lr, spec)
 	if err != nil {
 		return nil, decodeError(err)
 	}

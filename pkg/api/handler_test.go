@@ -11,6 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/grafana/grafana-plugin-sdk-go/backend/tracing"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
 	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/policy"
 	"github.com/myorg/backend/pkg/query"
@@ -476,4 +481,80 @@ func TestAuthorizationDenialAuditIncludesRoleAndReason(t *testing.T) {
 	if len(events) != 1 || events[0].fields.Role != "Viewer" || events[0].fields.DenialReason != "requested_namespace_not_granted" {
 		t.Fatalf("namespace denial audit = %+v", events)
 	}
+}
+
+func TestAPITracingSpans(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(tp)
+	tracing.InitDefaultTracer(otel.Tracer("api-test"))
+	t.Cleanup(func() {
+		_ = tp.Shutdown(context.Background())
+		otel.SetTracerProvider(previous)
+		tracing.InitDefaultTracer(otel.Tracer("noop"))
+	})
+
+	f := newAPIFixture(t)
+	rec := f.do(t, http.MethodGet, "/v1/vulnerabilities/summary?namespace=shop", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("summary status = %d body=%s", rec.Code, rec.Body.String())
+	}
+
+	ended := recorder.Ended()
+	byName := map[string]sdktrace.ReadOnlySpan{}
+	for _, span := range ended {
+		if _, exists := byName[span.Name()]; !exists {
+			byName[span.Name()] = span
+		}
+	}
+	requestSpan := byName["kubescape.api.request"]
+	querySpan := byName["kubescape.query"]
+	var prepareSpan sdktrace.ReadOnlySpan
+	for _, span := range ended {
+		if span.Name() == "kubescape.query.prepare" && span.Parent().SpanID() == querySpan.SpanContext().SpanID() {
+			prepareSpan = span
+			break
+		}
+	}
+	if requestSpan == nil || querySpan == nil || prepareSpan == nil {
+		t.Fatalf("missing spans: %v", namesOf(ended))
+	}
+	attrs := map[string]string{}
+	for _, kv := range requestSpan.Attributes() {
+		attrs[string(kv.Key)] = kv.Value.Emit()
+	}
+	if attrs["http.request.method"] != http.MethodGet || attrs["kubescape.route"] != routeVulnSummary ||
+		attrs["kubescape.domain"] != "vulnerabilities" || attrs["kubescape.authz.result"] != "allowed" ||
+		attrs["http.response.status_code"] != "200" {
+		t.Fatalf("request span attrs = %+v", attrs)
+	}
+	queryAttrs := map[string]string{}
+	for _, kv := range querySpan.Attributes() {
+		queryAttrs[string(kv.Key)] = kv.Value.Emit()
+	}
+	if queryAttrs["kubescape.route"] != routeVulnSummary || queryAttrs["kubescape.query.result"] != "ok" {
+		t.Fatalf("query span attrs = %+v", queryAttrs)
+	}
+	if querySpan.Parent().SpanID() != requestSpan.SpanContext().SpanID() {
+		t.Fatalf("query span parent = %s, want request span %s", querySpan.Parent().SpanID(), requestSpan.SpanContext().SpanID())
+	}
+	if prepareSpan.Parent().SpanID() != querySpan.SpanContext().SpanID() {
+		t.Fatalf("prepare span parent = %s, want query span %s", prepareSpan.Parent().SpanID(), querySpan.SpanContext().SpanID())
+	}
+	for _, span := range ended {
+		for _, kv := range span.Attributes() {
+			if strings.Contains(kv.Value.Emit(), "shop") {
+				t.Fatalf("span %q leaked raw namespace value in attribute %q", span.Name(), kv.Key)
+			}
+		}
+	}
+}
+
+func namesOf(spans []sdktrace.ReadOnlySpan) []string {
+	names := make([]string, 0, len(spans))
+	for _, span := range spans {
+		names = append(names, span.Name())
+	}
+	return names
 }

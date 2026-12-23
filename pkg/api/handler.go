@@ -15,6 +15,9 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/myorg/backend/pkg/api/dto"
 	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/policy"
@@ -177,6 +180,33 @@ func (c *countingResponseWriter) Write(p []byte) (int, error) {
 	n, err := c.ResponseWriter.Write(p)
 	c.bytes += n
 	return n, err
+}
+
+// tracingResponseWriter records the final HTTP status for the request span.
+type tracingResponseWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *tracingResponseWriter) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *tracingResponseWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func markAuthzDenied(span trace.Span, reason string) {
+	span.SetAttributes(
+		attribute.String("kubescape.authz.result", "denied"),
+		attribute.String("kubescape.authz.reason", reason),
+	)
 }
 
 type route struct {
@@ -364,6 +394,26 @@ func (h *Handler) writeQueryError(w http.ResponseWriter, err *query.Error, reque
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	requestID := newRequestID()
+	tracingCtx := context.Background()
+	method := ""
+	if r != nil {
+		tracingCtx = r.Context()
+		method = r.Method
+	}
+	ctx, span := telemetry.StartSpan(tracingCtx, "kubescape.api.request",
+		attribute.String("http.request.method", method),
+	)
+	sw := &tracingResponseWriter{ResponseWriter: w}
+	w = sw
+	defer func() {
+		if sw.status > 0 {
+			span.SetAttributes(attribute.Int("http.response.status_code", sw.status))
+		}
+		telemetry.EndSpan(span, "")
+	}()
+	if r != nil {
+		r = r.WithContext(ctx)
+	}
 	if r == nil || r.URL == nil {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "Invalid request URI.", requestID, 0)
 		return
@@ -409,6 +459,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "The request method is not allowed for this resource.", requestID, 0)
 		return
 	}
+	span.SetAttributes(
+		attribute.String("kubescape.route", rt.key),
+		attribute.String("kubescape.domain", routeGroup(rt.key)),
+		attribute.Bool("kubescape.operate", rt.operate),
+	)
 	if r.Method == http.MethodGet && (r.ContentLength > 0 || r.Body != nil && r.ContentLength != 0) && r.ContentLength > 0 {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "GET requests must not include a body.", requestID, 0)
 		return
@@ -421,6 +476,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ident.HasUser {
 		fields := h.auditFieldsFor(ident)
 		fields.DenialReason = "unauthenticated"
+		markAuthzDenied(span, fields.DenialReason)
 		h.auditEvent("authz_denied", "unauthenticated", fields)
 		h.writeError(w, http.StatusUnauthorized, "unauthenticated", "Authentication is required.", requestID, 0)
 		return
@@ -428,6 +484,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.profile == nil || ident.PluginID != policy.PluginID || ident.Namespace == "" || ident.Namespace != h.profile.KubeContextNamespace {
 		fields := h.auditFieldsFor(ident)
 		fields.DenialReason = "context_mismatch"
+		markAuthzDenied(span, fields.DenialReason)
 		h.auditEvent("authz_denied", "context_mismatch", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
@@ -450,6 +507,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if serr != nil {
 		fields := h.auditFieldsFor(ident)
 		fields.DenialReason = h.profile.ScopeDenialReason(ident.UserRole, p.Namespaces, rt.operate)
+		markAuthzDenied(span, fields.DenialReason)
 		h.auditEvent("authz_denied", "scope", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
@@ -458,10 +516,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fields := h.auditFieldsFor(ident)
 		fields.Role = scope.Role
 		fields.DenialReason = "operate_or_unrestricted_not_granted"
+		markAuthzDenied(span, fields.DenialReason)
 		h.auditEvent("authz_denied", "operate", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
 	}
+	span.SetAttributes(attribute.String("kubescape.authz.result", "allowed"))
 	switch rt.key {
 	case routeStatus:
 		h.handleStatus(w, r, requestID)
@@ -484,14 +544,27 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer h.releaseQuery()
+	qctx, qspan := telemetry.StartSpan(ctx, "kubescape.query",
+		attribute.String("kubescape.route", rt.key),
+		attribute.String("kubescape.domain", routeGroup(rt.key)),
+		attribute.Bool("kubescape.scope.unrestricted", scope.Unrestricted),
+		attribute.Int("kubescape.scope.namespaces", len(scope.Namespaces)),
+	)
+	p = p.WithContext(qctx)
 	started := time.Now()
 	cw := &countingResponseWriter{ResponseWriter: w}
 	resp, qerr := h.dispatch(rt.key, scope, p, pathID)
 	if qerr != nil {
+		qspan.SetAttributes(
+			attribute.String("kubescape.query.result", qerr.Code),
+			attribute.Int("http.response.status_code", qerr.Status),
+		)
+		telemetry.EndSpan(qspan, qerr.Code)
 		if qerr.Code == "forbidden" {
 			fields := h.auditFieldsFor(ident)
 			fields.Role = scope.Role
 			fields.DenialReason = "query_forbidden"
+			markAuthzDenied(span, fields.DenialReason)
 			h.auditEvent("authz_denied", "query", fields)
 		}
 		if qerr.Status >= 500 {
@@ -511,11 +584,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ctx.Err() != nil {
+		qspan.SetAttributes(
+			attribute.String("kubescape.query.result", "query_timeout"),
+			attribute.Int("http.response.status_code", http.StatusGatewayTimeout),
+		)
+		telemetry.EndSpan(qspan, "query_timeout")
 		telemetry.SyncSafe(func() { telemetry.ObserveQuery(rt.key, started, 0, "query_timeout") })
 		h.writeError(w, http.StatusGatewayTimeout, "query_timeout", "The query exceeded its time budget.", requestID, 0)
 		return
 	}
 	h.writeJSON(cw, http.StatusOK, resp, requestID)
+	qspan.SetAttributes(
+		attribute.String("kubescape.query.result", "ok"),
+		attribute.Int("http.response.bytes", cw.bytes),
+	)
+	telemetry.EndSpan(qspan, "")
 	telemetry.SyncSafe(func() { telemetry.ObserveQuery(rt.key, started, cw.bytes, "") })
 }
 
@@ -529,6 +612,23 @@ func routeDomain(key string) string {
 		return "vulnerabilities"
 	}
 	return "unknown"
+}
+
+func routeGroup(key string) string {
+	switch {
+	case strings.HasPrefix(key, "vuln."):
+		return "vulnerabilities"
+	case strings.HasPrefix(key, "comp."):
+		return "compliance"
+	case key == routeFilters:
+		return "filters"
+	case key == routeStatus:
+		return "status"
+	case strings.HasPrefix(key, "sync."):
+		return "sync"
+	default:
+		return "other"
+	}
 }
 
 func (h *Handler) acquireQuery(ctx context.Context) error {
@@ -798,12 +898,19 @@ func (h *Handler) handleSyncPost(w http.ResponseWriter, r *http.Request, request
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "The sync request body must be an empty JSON object.", requestID, 0)
 		return
 	}
+	_, syncSpan := telemetry.StartSpan(r.Context(), "kubescape.sync.trigger")
 	accepted, coalesced, retryAfter := h.sync.TriggerSync()
+	syncSpan.SetAttributes(
+		attribute.Bool("kubescape.sync.accepted", accepted),
+		attribute.Bool("kubescape.sync.coalesced", coalesced),
+	)
 	if !accepted {
+		telemetry.EndSpan(syncSpan, "rate_limited")
 		h.auditEvent("sync", "rate_limited", AuditFields{Role: scope.Role, ExpectedKubeContextNamespace: h.profile.KubeContextNamespace, ExpectedPluginID: policy.PluginID})
 		h.writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Retry later.", requestID, retryAfter)
 		return
 	}
+	telemetry.EndSpan(syncSpan, "")
 	replica := ""
 	if ops := h.store.Ops(); ops != nil {
 		replica = ops.ReplicaID

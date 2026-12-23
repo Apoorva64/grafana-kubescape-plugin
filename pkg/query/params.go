@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"sort"
@@ -39,6 +40,23 @@ type Params struct {
 	ResourceID string
 	Domain     string
 	Field      string
+
+	ctx context.Context
+}
+
+// WithContext attaches the request trace/context used by the query engine.
+func (p *Params) WithContext(ctx context.Context) *Params {
+	if p != nil {
+		p.ctx = ctx
+	}
+	return p
+}
+
+func (p *Params) context() context.Context {
+	if p != nil && p.ctx != nil {
+		return p.ctx
+	}
+	return context.Background()
 }
 
 // ParseValues parses and validates query parameters against the allowed set

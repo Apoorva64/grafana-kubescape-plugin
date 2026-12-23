@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -21,6 +22,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/myorg/backend/pkg/api"
 	"github.com/myorg/backend/pkg/catalog"
 	"github.com/myorg/backend/pkg/domain"
@@ -29,6 +32,7 @@ import (
 	"github.com/myorg/backend/pkg/query"
 	"github.com/myorg/backend/pkg/store"
 	"github.com/myorg/backend/pkg/syncer"
+	"github.com/myorg/backend/pkg/telemetry"
 )
 
 const (
@@ -96,7 +100,15 @@ type App struct {
 
 // NewApp validates deployment policy, constructs bounded transports and starts
 // background reconciliation without blocking on an initial inventory.
-func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
+func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (_ instancemgmt.Instance, retErr error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.plugin.initialize")
+	defer func() {
+		code := ""
+		if retErr != nil {
+			code = "configuration_error"
+		}
+		telemetry.EndSpan(span, code)
+	}()
 	settingsConfig, err := parseAppSettings(settings.JSONData)
 	if err != nil {
 		logConfigError("parse_app_settings", err)
@@ -143,13 +155,17 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	if settingsConfig.ClusterName != "" {
 		profile.DisplayName = settingsConfig.ClusterName
 	}
+	span.SetAttributes(
+		attribute.String("kubescape.connection_mode", profile.ConnectionMode),
+		attribute.String("kubescape.evidence_mode", profile.EvidenceMode),
+	)
 	app := &App{
 		profilePath: path,
 		clusterName: settingsConfig.ClusterName,
 		watchStop:   make(chan struct{}),
 		watchDone:   make(chan struct{}),
 	}
-	rt, err := buildRuntime(profile)
+	rt, err := buildRuntime(ctx, profile)
 	if err != nil {
 		logConfigError("build_runtime", err)
 		return nil, fmt.Errorf("configuration error: %w", err)
@@ -254,7 +270,17 @@ func fileReadable(path string) bool {
 	return true
 }
 
-func buildRuntime(profile *policy.Profile) (*runtime, error) {
+func buildRuntime(ctx context.Context, profile *policy.Profile) (_ *runtime, retErr error) {
+	_, span := telemetry.StartSpan(ctx, "kubescape.plugin.build_runtime",
+		attribute.String("kubescape.connection_mode", profile.ConnectionMode),
+	)
+	defer func() {
+		code := ""
+		if retErr != nil {
+			code = "configuration_error"
+		}
+		telemetry.EndSpan(span, code)
+	}()
 	cfg, err := kubescape.BuildRESTConfig(profile)
 	if err != nil {
 		logConfigError("build_rest_config", err)
@@ -343,14 +369,24 @@ func (a *App) watchProfile() {
 }
 
 func (a *App) reloadIfChanged() {
+	_, span := telemetry.StartSpan(context.Background(), "kubescape.plugin.reload_profile")
+	result := "unchanged"
+	var errCode string
+	defer func() {
+		span.SetAttributes(attribute.String("kubescape.reload.result", result))
+		telemetry.EndSpan(span, errCode)
+	}()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.closed {
+		result = "closed"
 		return
 	}
 	loaded, err := policy.LoadProfile(a.profilePath)
 	if err != nil {
 		logConfigError("reload_profile_file", err)
+		result = "invalid_profile"
+		errCode = "configuration_error"
 		old := a.current.Swap(nil)
 		a.configErr = errors.New("configuration error: deployment policy is unavailable or invalid")
 		a.disposeRuntime(old)
@@ -365,9 +401,11 @@ func (a *App) reloadIfChanged() {
 		a.configErr = nil
 		return
 	}
-	rt, err := buildRuntime(fresh)
+	rt, err := buildRuntime(context.Background(), fresh)
 	if err != nil {
 		logConfigError("reload_build_runtime", err)
+		result = "runtime_error"
+		errCode = "configuration_error"
 		old = a.current.Swap(nil)
 		a.configErr = err
 		a.disposeRuntime(old)
@@ -378,6 +416,7 @@ func (a *App) reloadIfChanged() {
 	rt.syncer.Start(context.Background())
 	a.disposeRuntime(old)
 	logConfigLoaded("reloaded profile file", fresh)
+	result = "reloaded"
 }
 
 func profilesEquivalent(a, b *policy.Profile) bool {
@@ -404,6 +443,15 @@ func (a *App) disposeRuntime(rt *runtime) {
 func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest, sender backend.CallResourceResponseSender) error {
 	rt := a.current.Load()
 	if rt == nil {
+		_, span := telemetry.StartSpan(ctx, "kubescape.api.request",
+			attribute.String("http.request.method", "CALL"),
+		)
+		span.SetAttributes(
+			attribute.String("kubescape.route", "configuration_error"),
+			attribute.String("error.code", "invalid_config"),
+			attribute.Int("http.response.status_code", http.StatusServiceUnavailable),
+		)
+		telemetry.EndSpan(span, "invalid_config")
 		a.mu.Lock()
 		msg := "Configuration is invalid or unavailable."
 		if a.configErr == nil {
@@ -427,8 +475,16 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 // mechanism. Health requests may be userless; they never expose credentials,
 // paths or raw upstream errors.
 func (a *App) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
+	ctx, span := telemetry.StartSpan(ctx, "kubescape.health_check")
+	result := "error"
+	var errCode string
+	defer func() {
+		span.SetAttributes(attribute.String("kubescape.health.result", result))
+		telemetry.EndSpan(span, errCode)
+	}()
 	rt := a.current.Load()
 	if rt == nil {
+		errCode = "invalid_config"
 		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Configuration is invalid or unavailable."}, nil
 	}
 	timeout := time.Duration(rt.profile.Limits.HealthTimeoutSeconds) * time.Second
@@ -439,10 +495,13 @@ func (a *App) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*
 	defer cancel()
 	if _, err := rt.client.Discover(hctx); err != nil {
 		if kubescape.IsForbidden(err) {
+			errCode = "source_access_denied"
 			return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Storage access was denied. Check the read-only credential and RBAC."}, nil
 		}
+		errCode = "source_unavailable"
 		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Kubescape Storage is unreachable."}, nil
 	}
+	result = "ok"
 	message := "Storage reachable."
 	if v := rt.store.Vulnerabilities(); v != nil && len(v.Data.Observations) == 0 {
 		if c := rt.store.Compliance(); c != nil && len(c.Data.Resources) == 0 {
