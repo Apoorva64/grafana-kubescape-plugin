@@ -194,3 +194,56 @@ func TestParseProfileJSON(t *testing.T) {
 		t.Fatal("trailing json profile data accepted")
 	}
 }
+
+func TestAllNamespacesWildcard(t *testing.T) {
+	raw := strings.Replace(validYAML("", ""), "namespaceCeiling: [shop, edge]", "namespaceCeiling: [\"*\"]", 1)
+	raw = strings.Replace(raw, "    namespaces: [shop, edge]", "    namespaces: [\"*\"]", 1)
+	p, err := ParseProfileForTest([]byte(raw), "/tmp/profile.yaml")
+	if err != nil {
+		t.Fatalf("wildcard profile rejected: %v", err)
+	}
+	if !p.CeilingAllowsAllNamespaces() || !p.NamespaceCeilingAllows("anything") || p.NamespaceCeilingAllows("") {
+		t.Fatal("wildcard ceiling helpers failed")
+	}
+	admin, err := p.ResolveScope("Admin", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !admin.AllNamespaces || !admin.HasNamespace("payments") || !admin.TargetAllowed("payments", false) || admin.TargetAllowed("", false) {
+		t.Fatalf("wildcard admin scope = %+v", admin)
+	}
+	requested, err := p.ResolveScope("Admin", []string{"payments"}, false)
+	if err != nil || requested.AllNamespaces || len(requested.Namespaces) != 1 || requested.Namespaces[0] != "payments" {
+		t.Fatalf("requested wildcard scope = %+v err=%v", requested, err)
+	}
+	viewer, err := p.ResolveScope("Viewer", nil, false)
+	if err != nil || viewer.AllNamespaces || len(viewer.Namespaces) != 1 || viewer.Namespaces[0] != "shop" {
+		t.Fatalf("viewer scope under wildcard ceiling = %+v err=%v", viewer, err)
+	}
+	if _, err := p.ResolveScope("Viewer", []string{"edge"}, false); err != ErrForbidden {
+		t.Fatalf("viewer must stay limited to shop: %v", err)
+	}
+
+	// A wildcard binding over an explicit ceiling grants exactly that ceiling.
+	explicit := strings.Replace(validYAML("", ""), "    namespaces: [shop, edge]", "    namespaces: [\"*\"]", 1)
+	pExplicit, err := ParseProfileForTest([]byte(explicit), "/tmp/profile.yaml")
+	if err != nil {
+		t.Fatalf("wildcard binding profile rejected: %v", err)
+	}
+	explicitAdmin, err := pExplicit.ResolveScope("Admin", nil, false)
+	if err != nil || explicitAdmin.AllNamespaces || len(explicitAdmin.Namespaces) != 2 {
+		t.Fatalf("wildcard binding over explicit ceiling = %+v err=%v", explicitAdmin, err)
+	}
+	if _, err := pExplicit.ResolveScope("Admin", []string{"payments"}, false); err != ErrForbidden {
+		t.Fatalf("explicit ceiling must reject outside namespace: %v", err)
+	}
+
+	for name, bad := range map[string]string{
+		"mixed ceiling": strings.Replace(validYAML("", ""), "namespaceCeiling: [shop, edge]", "namespaceCeiling: [\"*\", shop]", 1),
+		"mixed binding": strings.Replace(validYAML("", ""), "    namespaces: [shop, edge]", "    namespaces: [\"*\", shop]", 1),
+	} {
+		if _, err := ParseProfileForTest([]byte(bad), "/tmp/profile.yaml"); err == nil {
+			t.Fatalf("%s wildcard accepted", name)
+		}
+	}
+}

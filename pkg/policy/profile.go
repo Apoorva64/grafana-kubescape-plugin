@@ -31,6 +31,8 @@ const (
 	EvidenceModeDisabled  = "disabled"
 	ActionRead            = "read"
 	ActionOperate         = "operate"
+	// AllNamespaces is the explicit wildcard for namespaceCeiling/bindings.
+	AllNamespaces = "*"
 )
 
 // Profile is the immutable operator-owned deployment profile.
@@ -303,10 +305,18 @@ func (p *Profile) Validate() error {
 		return errors.New("evidenceMode must be sanitized or disabled")
 	}
 	if len(p.NamespaceCeiling) == 0 {
-		return errors.New("namespaceCeiling must list explicit authorized namespaces")
+		return errors.New("namespaceCeiling must list authorized namespaces or \"*\"")
 	}
 	ceiling := make(map[string]bool, len(p.NamespaceCeiling))
+	ceilingAll := false
 	for _, ns := range p.NamespaceCeiling {
+		if ns == AllNamespaces {
+			if len(p.NamespaceCeiling) != 1 {
+				return errors.New("namespaceCeiling wildcard must be the only entry")
+			}
+			ceilingAll = true
+			continue
+		}
 		if !validNamespace(ns) {
 			return errors.New("namespaceCeiling contains an invalid namespace name")
 		}
@@ -337,15 +347,26 @@ func (p *Profile) Validate() error {
 		if len(b.Namespaces) == 0 {
 			return errors.New("each binding must list at least one namespace")
 		}
+		bindingAll := false
 		seenNS := map[string]bool{}
 		for _, ns := range b.Namespaces {
-			if !validNamespace(ns) || !ceiling[ns] {
+			if ns == AllNamespaces {
+				if len(b.Namespaces) != 1 {
+					return errors.New("binding namespace wildcard must be the only entry")
+				}
+				bindingAll = true
+				continue
+			}
+			if !validNamespace(ns) || (!ceilingAll && !ceiling[ns]) {
 				return errors.New("binding namespace is outside the deployment ceiling")
 			}
 			if seenNS[ns] {
 				return errors.New("binding contains duplicate namespaces")
 			}
 			seenNS[ns] = true
+		}
+		if !bindingAll && len(seenNS) == 0 {
+			return errors.New("each binding must list at least one namespace")
 		}
 		if b.Operate && !b.Unrestricted {
 			return errors.New("operate action requires an unrestricted binding")
@@ -497,6 +518,34 @@ func (p *Profile) DisplayClusterName(uiLabel string) string {
 		}
 	}
 	return p.ClusterID
+}
+
+// CeilingAllowsAllNamespaces reports whether the deployment ceiling uses the
+// explicit all-namespaces wildcard.
+func (p *Profile) CeilingAllowsAllNamespaces() bool {
+	if p == nil {
+		return false
+	}
+	for _, ns := range p.NamespaceCeiling {
+		if ns == AllNamespaces {
+			return true
+		}
+	}
+	return false
+}
+
+// NamespaceCeilingAllows reports whether a namespace is within the deployment
+// ceiling, including the explicit all-namespaces wildcard.
+func (p *Profile) NamespaceCeilingAllows(namespace string) bool {
+	if p == nil || namespace == "" {
+		return false
+	}
+	for _, ns := range p.NamespaceCeiling {
+		if ns == AllNamespaces || ns == namespace {
+			return true
+		}
+	}
+	return false
 }
 
 // ProfileFingerprint returns a stable digest of the deployment policy.

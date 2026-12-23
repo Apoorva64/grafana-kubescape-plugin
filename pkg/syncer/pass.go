@@ -535,12 +535,7 @@ func (s *Syncer) allowedTarget(namespace string, clusterScoped bool) bool {
 		}
 		return false
 	}
-	for _, ns := range s.profile.NamespaceCeiling {
-		if ns == namespace {
-			return true
-		}
-	}
-	return false
+	return s.profile.NamespaceCeilingAllows(namespace)
 }
 
 func (s *Syncer) planWCS(sc *sourceCache) {

@@ -18,6 +18,7 @@ func scopeParts(scope *policy.Scope) []string {
 		scope.PolicyGeneration,
 		scope.Role,
 		strings.Join(names, ","),
+		boolString(scope.AllNamespaces),
 		boolString(scope.ClusterScoped),
 		boolString(scope.Unrestricted),
 		boolString(scope.Operate),

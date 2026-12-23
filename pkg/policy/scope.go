@@ -19,6 +19,7 @@ type Scope struct {
 	Role             string
 	Namespaces       []string
 	namespaceSet     map[string]bool
+	AllNamespaces    bool
 	ClusterScoped    bool
 	Operate          bool
 	Unrestricted     bool
@@ -26,8 +27,11 @@ type Scope struct {
 }
 
 func (s *Scope) HasNamespace(ns string) bool {
-	if s == nil {
+	if s == nil || ns == "" {
 		return false
+	}
+	if s.AllNamespaces {
+		return true
 	}
 	return s.namespaceSet[ns]
 }
@@ -46,6 +50,12 @@ func (s *Scope) TargetAllowed(namespace string, clusterScoped bool) bool {
 	}
 	if clusterScoped {
 		return s.ClusterScoped
+	}
+	if namespace == "" {
+		return false
+	}
+	if s.AllNamespaces {
+		return true
 	}
 	return s.namespaceSet[namespace]
 }
@@ -72,25 +82,51 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 	}
 	ceiling := map[string]bool{}
 	for _, ns := range p.NamespaceCeiling {
-		ceiling[ns] = true
-	}
-	granted := map[string]bool{}
-	for _, ns := range binding.Namespaces {
-		if ceiling[ns] {
-			granted[ns] = true
+		if ns != AllNamespaces {
+			ceiling[ns] = true
 		}
 	}
-	if len(granted) == 0 {
+	ceilingAll := p.CeilingAllowsAllNamespaces()
+	bindingAll := false
+	for _, ns := range binding.Namespaces {
+		if ns == AllNamespaces {
+			bindingAll = true
+			break
+		}
+	}
+	granted := map[string]bool{}
+	if bindingAll {
+		if !ceilingAll {
+			for ns := range ceiling {
+				granted[ns] = true
+			}
+		}
+	} else {
+		for _, ns := range binding.Namespaces {
+			if ceilingAll || ceiling[ns] {
+				granted[ns] = true
+			}
+		}
+	}
+	if !bindingAll && len(granted) == 0 {
 		return nil, ErrForbidden
 	}
 	effective := map[string]bool{}
+	allNamespaces := false
 	if len(requested) == 0 {
-		for ns := range granted {
-			effective[ns] = true
+		if bindingAll && ceilingAll {
+			allNamespaces = true
+		} else {
+			for ns := range granted {
+				effective[ns] = true
+			}
 		}
 	} else {
 		for _, ns := range requested {
-			if !granted[ns] {
+			if !p.NamespaceCeilingAllows(ns) {
+				return nil, ErrForbidden
+			}
+			if !bindingAll && !granted[ns] {
 				return nil, ErrForbidden
 			}
 			effective[ns] = true
@@ -108,6 +144,7 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 		Role:             role,
 		Namespaces:       names,
 		namespaceSet:     effective,
+		AllNamespaces:    allNamespaces,
 		ClusterScoped:    binding.ClusterScoped,
 		Operate:          binding.Operate,
 		Unrestricted:     binding.Unrestricted,

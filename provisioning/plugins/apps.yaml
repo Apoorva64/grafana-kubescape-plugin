@@ -16,19 +16,11 @@ apps:
         displayName: Kubernetes Cluster
         policyGeneration: "1"
         namespaceCeiling:
-          - observability
-          - default
-          - shop
-          - payments
-          - kubescape
+          - "*"
         bindings:
           - role: Admin
             namespaces:
-              - observability
-              - default
-              - shop
-              - payments
-              - kubescape
+              - "*"
             clusterScoped: true
             unrestricted: true
             operate: true

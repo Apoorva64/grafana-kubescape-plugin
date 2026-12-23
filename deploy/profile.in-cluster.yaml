@@ -28,20 +28,13 @@ connectionMode: in-cluster
 kubescapeNamespace: kubescape
 displayName: Kubernetes Cluster
 policyGeneration: "1"
+# "*" must be the only entry and grants all namespaces within Kubernetes RBAC.
 namespaceCeiling:
-  - observability
-  - default
-  - shop
-  - payments
-  - kubescape
+  - "*"
 bindings:
   - role: Admin
     namespaces:
-      - observability
-      - default
-      - shop
-      - payments
-      - kubescape
+      - "*"
     clusterScoped: true
     unrestricted: true
     operate: true

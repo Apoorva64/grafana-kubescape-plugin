@@ -55,8 +55,8 @@ Profiles can be stored in Grafana plugin `jsonData.profile` (recommended; see `p
 | `kubescapeNamespace` | Default `kubescape`; used for report namespace fallback, not as a target namespace grant. |
 | `displayName` | Friendly label overrideable at runtime via Grafana `clusterName`; changing it does not change resource identities. |
 | `policyGeneration` | Changes on authorization changes; participates in scoped revisions and worker reload detection. |
-| `namespaceCeiling` | Explicit nonempty maximum namespace set. |
-| `bindings` | Required `Admin` role plus optional explicit `Editor`/`Viewer` roles. Each binding lists exact namespaces inside the ceiling, `clusterScoped`, `unrestricted`, and `operate`. `operate` requires `unrestricted: true`. No implicit inheritance or group parsing. |
+| `namespaceCeiling` | Explicit nonempty maximum namespace set, or `["*"]` (sole entry) for all namespaces visible to the read-only Kubernetes identity. |
+| `bindings` | Required `Admin` role plus optional explicit `Editor`/`Viewer` roles. Each binding lists exact namespaces inside the ceiling or `["*"]` (sole entry) for all namespaces allowed by the ceiling, plus `clusterScoped`, `unrestricted`, and `operate`. `operate` requires `unrestricted: true`. No implicit inheritance or group parsing. |
 | `evidenceMode` | `sanitized` (default, reads WCS evidence) or `disabled` (summary counts and catalog guidance only). |
 | `credential` | Only for mounted mode: absolute `kubeconfigPath`, explicit `context`, absolute `allowedRoot`. Paths are validated without breaking projected secret rotation symlinks. Exec/auth plugins, basic auth, impersonation, proxies, insecure TLS, HTTP (outside loopback dev-local), missing CA and file references outside the mount are rejected. |
 | `sync` | Source intervals, discovery/revalidation, stale-serving horizon, old-scan threshold, pass budgets and sync cooldown. Values are range-validated. |

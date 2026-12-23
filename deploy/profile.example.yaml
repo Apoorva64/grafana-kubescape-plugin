@@ -12,20 +12,16 @@ connectionMode: in-cluster
 kubescapeNamespace: kubescape
 displayName: Cluster 01
 policyGeneration: "1"
+# "*" grants all namespaces visible to the read-only Kubernetes identity and
+# must be the only namespaceCeiling entry. List explicit namespaces to narrow it.
 namespaceCeiling:
-  - default
-  - shop
-  - payments
-  - kubescape
+  - "*"
 bindings:
   # The provisioned Admin binding is required and is the only role with the
   # operator actions unless another explicit unrestricted binding is added.
   - role: Admin
     namespaces:
-      - default
-      - shop
-      - payments
-      - kubescape
+      - "*"
     clusterScoped: true
     unrestricted: true
     operate: true
