@@ -107,3 +107,28 @@ func TestDecodeTruncatedMidArrayT20(t *testing.T) {
 	_ = domain.OutcomeAnalyzed
 	_ = io.EOF
 }
+
+func TestLimitedReaderReleaseReturnsReservation(t *testing.T) {
+	sem := NewByteSemaphore(16)
+	if err := sem.Acquire(context.Background(), 4); err != nil {
+		t.Fatal(err)
+	}
+	lr := &limitedReader{
+		r:           strings.NewReader("shop"),
+		limit:       128,
+		resource:    "test",
+		sem:         sem,
+		reservation: 4,
+	}
+	n, err := lr.Read(make([]byte, 64))
+	if err != nil || n != 4 {
+		t.Fatalf("read = %d, %v", n, err)
+	}
+	if sem.used != 4 {
+		t.Fatalf("semaphore used = %d, want reservation 4", sem.used)
+	}
+	lr.release()
+	if sem.used != 0 {
+		t.Fatalf("semaphore used after release = %d, want 0", sem.used)
+	}
+}

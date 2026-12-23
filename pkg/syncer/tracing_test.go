@@ -85,6 +85,21 @@ func TestSyncPassTracingSpans(t *testing.T) {
 	if passAttrs["kubescape.sync.result"] != "completed" {
 		t.Fatalf("pass span attrs = %+v", passAttrs)
 	}
+
+	// A clean pass with no source data changes reuses the published snapshot
+	// instead of rebuilding and republishing it.
+	recorder.Reset()
+	s.ReconcileNow(context.Background())
+	counts = map[string]int{}
+	for _, span := range recorder.Ended() {
+		counts[span.Name()]++
+	}
+	if counts["kubescape.sync.snapshot"] != 0 {
+		t.Fatalf("clean pass rebuilt snapshots: %v", counts)
+	}
+	if mgr.Vulnerabilities() == nil || mgr.Compliance() == nil {
+		t.Fatal("clean pass lost published snapshots")
+	}
 }
 
 func stringAttrs(span sdktrace.ReadOnlySpan) map[string]string {

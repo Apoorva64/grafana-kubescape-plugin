@@ -137,7 +137,7 @@ func DefaultLimitsConfig() LimitsConfig {
 		MaxObjectsPerSource:   20000,
 		MaxListPageBytes:      16 << 20,
 		MaxObjectBytes:        32 << 20,
-		MaxConcurrentDecode:   64 << 20,
+		MaxConcurrentDecode:   128 << 20,
 		HealthTimeoutSeconds:  5,
 		ListTimeoutSeconds:    15,
 		GetTimeoutSeconds:     30,
@@ -516,16 +516,16 @@ func validateLimits(l *LimitsConfig) error {
 	if l.RequestsPerSecond == 0 {
 		l.RequestsPerSecond = d.RequestsPerSecond
 	}
-	if l.RequestsPerSecond < 0.5 || l.RequestsPerSecond > 20 {
+	if l.RequestsPerSecond < 0.5 || l.RequestsPerSecond > 100 {
 		return errors.New("limits.requestsPerSecond out of range")
 	}
 	intFields := []struct {
 		dst           *int
 		def, min, max int
 	}{
-		{&l.Burst, d.Burst, 1, 50},
-		{&l.GETWorkers, d.GETWorkers, 1, 4},
-		{&l.HeavyGETWorkers, d.HeavyGETWorkers, 1, 2},
+		{&l.Burst, d.Burst, 1, 200},
+		{&l.GETWorkers, d.GETWorkers, 1, 16},
+		{&l.HeavyGETWorkers, d.HeavyGETWorkers, 1, 8},
 		{&l.EnrichmentWorkers, d.EnrichmentWorkers, 1, 1},
 		{&l.ListPageSize, d.ListPageSize, 20, 500},
 		{&l.MaxObjectsPerSource, d.MaxObjectsPerSource, 100, 20000},

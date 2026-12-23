@@ -2,8 +2,12 @@ package syncer
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"hash"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -27,6 +31,156 @@ func metaLabel(m kubescape.ObjectMetadata, key string) string {
 		return ""
 	}
 	return strings.TrimSpace(m.Labels["kubescape.io/"+key])
+}
+
+type passPipelineResult struct {
+	attempts       map[string]time.Time
+	didGet         map[string]bool
+	startedRefresh map[string]bool
+}
+
+func (s *Syncer) setAuthDenied(src kubescape.Source, denied bool) {
+	s.stateMu.Lock()
+	s.authDenied[src] = denied
+	s.stateMu.Unlock()
+}
+
+func (s *Syncer) isAuthDenied(src kubescape.Source) bool {
+	s.stateMu.Lock()
+	denied := s.authDenied[src]
+	s.stateMu.Unlock()
+	return denied
+}
+
+func resourcesForDomain(domainName string) []kubescape.ResourceSpec {
+	out := make([]kubescape.ResourceSpec, 0, 2)
+	for _, spec := range kubescape.Resources {
+		if spec.Domain == domainName {
+			out = append(out, spec)
+		}
+	}
+	return out
+}
+
+func (s *Syncer) runPipeline(ctx context.Context, domainName string, specs []kubescape.ResourceSpec, force bool, now time.Time) passPipelineResult {
+	result := passPipelineResult{
+		attempts:       map[string]time.Time{},
+		didGet:         map[string]bool{},
+		startedRefresh: map[string]bool{},
+	}
+	if ctx.Err() != nil {
+		return result
+	}
+	beginDomain := func() {
+		if _, ok := result.attempts[domainName]; !ok {
+			result.attempts[domainName] = now
+			s.stateMu.Lock()
+			s.lastAttempt[domainName] = now
+			s.stateMu.Unlock()
+		}
+		s.stateMu.Lock()
+		if !s.refreshing[domainName] {
+			s.refreshing[domainName] = true
+			result.startedRefresh[domainName] = true
+		}
+		s.stateMu.Unlock()
+	}
+	for _, spec := range specs {
+		if ctx.Err() != nil {
+			break
+		}
+		if !s.enabledSource(spec.Source) {
+			continue
+		}
+		sc := s.sources[spec.Source]
+		base := s.jitter(spec.Source, s.intervalFor(spec.Source))
+		due := force
+		if sc.lastAttemptAt == nil || sc.lastAttemptAt.IsZero() {
+			due = true
+		} else if now.Sub(*sc.lastAttemptAt) >= base {
+			due = true
+		}
+		if due {
+			if !s.sourceDiscovered(spec.Source) {
+				if s.discoveryDeny {
+					sc.lastErrorCode = "source_forbidden"
+				} else {
+					if ds, ok := s.discovery.Sources[spec.Source]; !ok || !ds.Present {
+						sc.lastErrorCode = "resource_unavailable"
+					} else if !ds.ScopeMatches {
+						sc.lastErrorCode = "scope_mismatch"
+					}
+				}
+				beginDomain()
+			} else {
+				sc.lastAttemptAt = &now
+				beginDomain()
+				s.runInventory(ctx, spec, sc, now)
+			}
+		} else {
+			// Even when not due for inventory, pending GETs and dependencies
+			// are processed below; the planning functions decide eligibility.
+			if s.hasPendingWork(spec) {
+				beginDomain()
+			}
+		}
+
+		switch spec.Source {
+		case kubescape.SourceVMS:
+			sc.needed = nil
+			if s.isBlockedSource(spec.Source) {
+				break
+			}
+			jobs := s.planJobs(sc, false, false)
+			if len(jobs) > 0 {
+				beginDomain()
+				result.didGet[domainName] = true
+				s.executePending(ctx, spec, sc, jobs, false, false, now)
+			}
+		case kubescape.SourceVM:
+			s.planVM(sc)
+			if s.isBlockedSource(spec.Source) {
+				break
+			}
+			// Resolve missing references before deciding activity.
+			if len(s.missingVMRefs) > 0 {
+				beginDomain()
+			}
+			jobs := s.planJobs(sc, true, false)
+			if len(jobs) > 0 {
+				beginDomain()
+				result.didGet[domainName] = true
+				s.executePending(ctx, spec, sc, jobs, true, false, now)
+			}
+		case kubescape.SourceWCSS:
+			sc.needed = nil
+			if s.isBlockedSource(spec.Source) {
+				break
+			}
+			jobs := s.planJobs(sc, false, false)
+			if len(jobs) > 0 {
+				beginDomain()
+				result.didGet[domainName] = true
+				s.executePending(ctx, spec, sc, jobs, false, false, now)
+			}
+		case kubescape.SourceWCS:
+			if s.profile.EvidenceMode != policy.EvidenceModeSanitized {
+				sc.needed = map[string]bool{}
+				break
+			}
+			s.planWCS(sc)
+			if s.isBlockedSource(spec.Source) {
+				break
+			}
+			jobs := s.planJobs(sc, false, true)
+			if len(jobs) > 0 {
+				beginDomain()
+				result.didGet[domainName] = true
+				s.executePending(ctx, spec, sc, jobs, false, true, now)
+			}
+		}
+	}
+	return result
 }
 
 func (s *Syncer) runPass(ctx context.Context, force bool) {
@@ -60,29 +214,6 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 
 	now := s.now().UTC()
 	passStart := time.Now()
-	didGet := map[string]bool{}
-	active := map[string]bool{}
-	startedRefresh := map[string]bool{}
-	// Capture the attempt start once per active domain in this pass.
-	attemptStart := map[string]time.Time{}
-	beginDomain := func(domainName string) {
-		if _, ok := attemptStart[domainName]; !ok {
-			attemptStart[domainName] = now
-			s.lastAttempt[domainName] = now
-		}
-		active[domainName] = true
-		if !s.refreshing[domainName] {
-			s.refreshing[domainName] = true
-			startedRefresh[domainName] = true
-		}
-	}
-	stopRefresh := func() {
-		for d := range startedRefresh {
-			s.refreshing[d] = false
-			delete(startedRefresh, d)
-		}
-	}
-
 	if ctx.Err() != nil {
 		return
 	}
@@ -98,116 +229,63 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 		}
 	}
 
+	attemptStart := map[string]time.Time{}
+	didGet := map[string]bool{}
+	startedRefresh := map[string]bool{}
 	// If discovery has never succeeded, there is no usable adapter to poll.
 	if s.discovery == nil {
-		beginDomain(domainVuln)
-		beginDomain(domainComp)
+		for _, domainName := range []string{domainVuln, domainComp} {
+			attemptStart[domainName] = now
+			startedRefresh[domainName] = true
+			s.stateMu.Lock()
+			s.lastAttempt[domainName] = now
+			s.refreshing[domainName] = true
+			s.stateMu.Unlock()
+		}
 		s.computeDomainHealth(now, attemptStart)
-		stopRefresh()
+		for domainName := range startedRefresh {
+			s.refreshing[domainName] = false
+		}
 		s.buildAndPublish(ctx, now, attemptStart, false)
 		s.observeSyncTelemetry(passStart, attemptStart, didGet)
 		return
 	}
 
-	for _, spec := range kubescape.Resources {
-		if ctx.Err() != nil {
-			break
-		}
-		if !s.enabledSource(spec.Source) {
-			continue
-		}
-		domainName := spec.Domain
-		sc := s.sources[spec.Source]
-		base := s.jitter(spec.Source, s.intervalFor(spec.Source))
-		due := force
-		if sc.lastAttemptAt == nil || sc.lastAttemptAt.IsZero() {
-			due = true
-		} else if now.Sub(*sc.lastAttemptAt) >= base {
-			due = true
-		}
-		if due {
-			if !s.sourceDiscovered(spec.Source) {
-				if s.discoveryDeny {
-					sc.lastErrorCode = "source_forbidden"
-				} else {
-					if ds, ok := s.discovery.Sources[spec.Source]; !ok || !ds.Present {
-						sc.lastErrorCode = "resource_unavailable"
-					} else if !ds.ScopeMatches {
-						sc.lastErrorCode = "scope_mismatch"
-					}
-				}
-				beginDomain(domainName)
-			} else {
-				sc.lastAttemptAt = &now
-				beginDomain(domainName)
-				s.runInventory(ctx, spec, sc, now)
-			}
-		} else {
-			// Even when not due for inventory, pending GETs and dependencies
-			// are processed below; the planning functions decide eligibility.
-			if s.hasPendingWork(spec) {
-				beginDomain(domainName)
-			}
-		}
+	var vulnResult, compResult passPipelineResult
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		vulnResult = s.runPipeline(ctx, domainVuln, resourcesForDomain(domainVuln), force, now)
+	}()
+	go func() {
+		defer wg.Done()
+		compResult = s.runPipeline(ctx, domainComp, resourcesForDomain(domainComp), force, now)
+	}()
+	wg.Wait()
 
-		switch spec.Source {
-		case kubescape.SourceVMS:
-			sc.needed = nil
-			if s.isBlockedSource(spec.Source) {
-				break
-			}
-			jobs := s.planJobs(sc, false, false)
-			if len(jobs) > 0 {
-				beginDomain(domainName)
-				didGet[domainName] = true
-				s.executePending(ctx, spec, sc, jobs, false, false, now)
-			}
-		case kubescape.SourceVM:
-			s.planVM(sc)
-			if s.isBlockedSource(spec.Source) {
-				break
-			}
-			// Resolve missing references before deciding activity.
-			if len(s.missingVMRefs) > 0 {
-				beginDomain(domainName)
-			}
-			jobs := s.planJobs(sc, true, false)
-			if len(jobs) > 0 {
-				beginDomain(domainName)
-				didGet[domainName] = true
-				s.executePending(ctx, spec, sc, jobs, true, false, now)
-			}
-		case kubescape.SourceWCSS:
-			sc.needed = nil
-			if s.isBlockedSource(spec.Source) {
-				break
-			}
-			jobs := s.planJobs(sc, false, false)
-			if len(jobs) > 0 {
-				beginDomain(domainName)
-				didGet[domainName] = true
-				s.executePending(ctx, spec, sc, jobs, false, false, now)
-			}
-		case kubescape.SourceWCS:
-			if s.profile.EvidenceMode != policy.EvidenceModeSanitized {
-				sc.needed = map[string]bool{}
-				break
-			}
-			s.planWCS(sc)
-			if s.isBlockedSource(spec.Source) {
-				break
-			}
-			jobs := s.planJobs(sc, false, true)
-			if len(jobs) > 0 {
-				beginDomain(domainName)
-				didGet[domainName] = true
-				s.executePending(ctx, spec, sc, jobs, false, true, now)
-			}
-		}
+	for domainName, startedAt := range vulnResult.attempts {
+		attemptStart[domainName] = startedAt
 	}
-
+	for domainName, startedAt := range compResult.attempts {
+		attemptStart[domainName] = startedAt
+	}
+	for domainName, value := range vulnResult.didGet {
+		didGet[domainName] = value
+	}
+	for domainName, value := range compResult.didGet {
+		didGet[domainName] = value
+	}
+	for domainName := range vulnResult.startedRefresh {
+		startedRefresh[domainName] = true
+	}
+	for domainName := range compResult.startedRefresh {
+		startedRefresh[domainName] = true
+	}
 	s.computeDomainHealth(now, attemptStart)
-	stopRefresh()
+	for domainName := range startedRefresh {
+		s.refreshing[domainName] = false
+	}
 	s.buildAndPublish(ctx, now, attemptStart, true)
 	s.observeSyncTelemetry(passStart, attemptStart, didGet)
 }
@@ -278,7 +356,7 @@ func (s *Syncer) clearAllCaches() {
 		sc.needed = map[string]bool{}
 		if s.enabledSource(src) {
 			sc.lastErrorCode = "source_forbidden"
-			s.authDenied[src] = true
+			s.setAuthDenied(src, true)
 		}
 	}
 	s.evidenceForbidden = true
@@ -294,7 +372,7 @@ func (s *Syncer) sourceDiscovered(src kubescape.Source) bool {
 }
 
 func (s *Syncer) isBlockedSource(src kubescape.Source) bool {
-	if s.discoveryDeny || s.authDenied[src] {
+	if s.discoveryDeny || s.isAuthDenied(src) {
 		return true
 	}
 	return !s.sourceDiscovered(src)
@@ -345,7 +423,7 @@ func (s *Syncer) runInventory(ctx context.Context, spec kubescape.ResourceSpec, 
 	}()
 	// A successful complete inventory starts a new authorization generation
 	// for this source; a later forbidden GET sets it again.
-	s.authDenied[spec.Source] = false
+	s.setAuthDenied(spec.Source, false)
 	inv, err := s.enumerate(ctx, spec)
 	if err != nil {
 		code := errorCode(err)
@@ -356,7 +434,7 @@ func (s *Syncer) runInventory(ctx context.Context, spec kubescape.ResourceSpec, 
 			if spec.Source == kubescape.SourceWCS {
 				s.evidenceForbidden = true
 			}
-			s.authDenied[spec.Source] = true
+			s.setAuthDenied(spec.Source, true)
 			sc.entries = map[string]*entry{}
 			sc.inventoryCount = 0
 			sc.needed = map[string]bool{}
@@ -430,7 +508,7 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 		result = "access_denied"
 		errCode = code
 		sc.lastErrorCode = code
-		s.authDenied[spec.Source] = true
+		s.setAuthDenied(spec.Source, true)
 		sc.entries = map[string]*entry{}
 		sc.inventoryCount = 0
 		sc.needed = map[string]bool{}
@@ -453,8 +531,8 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 			telemetry.AddCacheLookup(string(spec.Source), "failed")
 		}
 	}
-	if anyLoaded && s.authDenied[spec.Source] {
-		s.authDenied[spec.Source] = false
+	if anyLoaded && s.isAuthDenied(spec.Source) {
+		s.setAuthDenied(spec.Source, false)
 	}
 	if needsRefresh {
 		// Schedule the targeted re-inventory on the next interval rather than
@@ -657,7 +735,7 @@ func (s *Syncer) planWCS(sc *sourceCache) {
 }
 
 func (s *Syncer) requiredInventoryOK(src kubescape.Source) bool {
-	if s.discoveryDeny || s.authDenied[src] || !s.sourceDiscovered(src) {
+	if s.discoveryDeny || s.isAuthDenied(src) || !s.sourceDiscovered(src) {
 		return false
 	}
 	sc := s.sources[src]
@@ -676,9 +754,9 @@ func (s *Syncer) computeDomainHealth(now time.Time, attempts map[string]time.Tim
 		vms != nil && vm != nil && vms.pendingCount() == 0 && vm.pendingCount() == 0 && len(s.missingVMRefs) == 0
 	compComplete := s.requiredInventoryOK(kubescape.SourceWCSS) && wcss != nil && wcss.pendingCount() == 0
 
-	vulnProblem := s.discoveryDeny || s.authDenied[kubescape.SourceVMS] || s.authDenied[kubescape.SourceVM] ||
+	vulnProblem := s.discoveryDeny || s.isAuthDenied(kubescape.SourceVMS) || s.isAuthDenied(kubescape.SourceVM) ||
 		!s.requiredInventoryOK(kubescape.SourceVMS) || !s.requiredInventoryOK(kubescape.SourceVM)
-	compProblem := s.discoveryDeny || s.authDenied[kubescape.SourceWCSS] || !s.requiredInventoryOK(kubescape.SourceWCSS)
+	compProblem := s.discoveryDeny || s.isAuthDenied(kubescape.SourceWCSS) || !s.requiredInventoryOK(kubescape.SourceWCSS)
 
 	// Watchdog for a source that has not completed a successful inventory in
 	// three intervals while waiting for recovery.
@@ -730,59 +808,187 @@ func (s *Syncer) computeDomainHealth(now time.Time, attempts map[string]time.Tim
 	s.domainStale[domainComp] = compProblem
 }
 
+func writeHashString(h hash.Hash, value string) {
+	var lenBuf [8]byte
+	binary.LittleEndian.PutUint64(lenBuf[:], uint64(len(value)))
+	_, _ = h.Write(lenBuf[:])
+	_, _ = h.Write([]byte(value))
+}
+
+func writeHashBool(h hash.Hash, value bool) {
+	if value {
+		_, _ = h.Write([]byte{1})
+		return
+	}
+	_, _ = h.Write([]byte{0})
+}
+
+func writeHashInt(h hash.Hash, value int) {
+	var buf [8]byte
+	binary.LittleEndian.PutUint64(buf[:], uint64(value))
+	_, _ = h.Write(buf[:])
+}
+
+func writeHashStringSet(h hash.Hash, set map[string]bool) {
+	if set == nil {
+		writeHashBool(h, false)
+		return
+	}
+	writeHashBool(h, true)
+	keys := make([]string, 0, len(set))
+	for key, enabled := range set {
+		if enabled {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	writeHashInt(h, len(keys))
+	for _, key := range keys {
+		writeHashString(h, key)
+	}
+}
+
+func writeHashSource(h hash.Hash, sc *sourceCache, includeNeeded bool) {
+	if sc == nil {
+		writeHashString(h, "<nil>")
+		return
+	}
+	writeHashString(h, sc.lastErrorCode)
+	keys := sortedEntryKeys(sc.entries)
+	writeHashInt(h, len(keys))
+	for _, key := range keys {
+		e := sc.entries[key]
+		writeHashString(h, key)
+		writeHashString(h, e.desiredFP)
+		writeHashString(h, e.loadedFP)
+		writeHashString(h, e.loadedUID)
+		writeHashString(h, e.loadedRV)
+		writeHashBool(h, e.loaded)
+		writeHashString(h, e.failureCode)
+	}
+	if includeNeeded {
+		writeHashStringSet(h, sc.needed)
+	}
+}
+
+func (s *Syncer) snapshotFingerprint(domainName string) [32]byte {
+	h := sha256.New()
+	writeHashString(h, domainName)
+	writeHashBool(h, s.discoveryDeny)
+	writeHashString(h, s.discoveryErr)
+	switch domainName {
+	case domainVuln:
+		writeHashSource(h, s.sources[kubescape.SourceVMS], false)
+		writeHashSource(h, s.sources[kubescape.SourceVM], true)
+		writeHashBool(h, s.authDenied[kubescape.SourceVMS])
+		writeHashBool(h, s.authDenied[kubescape.SourceVM])
+		writeHashStringSet(h, s.missingVMRefs)
+	case domainComp:
+		writeHashSource(h, s.sources[kubescape.SourceWCSS], false)
+		writeHashSource(h, s.sources[kubescape.SourceWCS], true)
+		writeHashBool(h, s.authDenied[kubescape.SourceWCSS])
+		writeHashBool(h, s.authDenied[kubescape.SourceWCS])
+		writeHashBool(h, s.evidenceForbidden)
+		writeHashBool(h, s.evidenceUnavailable)
+		if s.catalog != nil {
+			writeHashString(h, s.catalog.Revision)
+		}
+	}
+	var sum [32]byte
+	copy(sum[:], h.Sum(nil))
+	return sum
+}
+
+func (s *Syncer) shouldRebuildSnapshot(domainName string, fingerprint [32]byte) bool {
+	if !s.published[domainName] {
+		return true
+	}
+	previous, ok := s.snapshotHash[domainName]
+	return !ok || previous != fingerprint
+}
+
+func (s *Syncer) publishVulnerabilitySnapshot(ctx context.Context, attempt, now time.Time) {
+	fingerprint := s.snapshotFingerprint(domainVuln)
+	if !s.shouldRebuildSnapshot(domainVuln, fingerprint) {
+		if existing := s.store.Vulnerabilities(); existing != nil {
+			updated := *existing
+			updated.LastSyncAt = store.CopyTime(s.lastSync[domainVuln])
+			updated.LastSyncAttemptAt = copyAttempt(attempt)
+			s.store.PublishVulnerabilities(&updated)
+			s.snapshotHash[domainVuln] = fingerprint
+			return
+		}
+	}
+	start := time.Now()
+	_, span := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
+		attribute.String("kubescape.domain", domainVuln),
+	)
+	snap, warnings, gaps, _ := s.buildVulnerabilitySnapshot(attempt, now)
+	if snap != nil {
+		span.SetAttributes(
+			attribute.Int("kubescape.sync.observations", len(snap.Data.Observations)),
+			attribute.Bool("kubescape.sync.partial", snap.Partial),
+		)
+	}
+	telemetry.EndSpan(span, "")
+	telemetry.ObserveSnapshot(domainVuln, start)
+	if snap != nil {
+		s.store.PublishVulnerabilities(snap)
+		s.published[domainVuln] = true
+		s.domainWarnings[domainVuln] = warnings
+		s.domainGaps[domainVuln] = gaps
+		s.snapshotHash[domainVuln] = fingerprint
+	}
+}
+
+func (s *Syncer) publishComplianceSnapshot(ctx context.Context, attempt, now time.Time) {
+	fingerprint := s.snapshotFingerprint(domainComp)
+	if !s.shouldRebuildSnapshot(domainComp, fingerprint) {
+		if existing := s.store.Compliance(); existing != nil {
+			updated := *existing
+			updated.LastSyncAt = store.CopyTime(s.lastSync[domainComp])
+			updated.LastSyncAttemptAt = copyAttempt(attempt)
+			s.store.PublishCompliance(&updated)
+			s.snapshotHash[domainComp] = fingerprint
+			return
+		}
+	}
+	start := time.Now()
+	_, span := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
+		attribute.String("kubescape.domain", domainComp),
+	)
+	snap, warnings, gaps, _ := s.buildComplianceSnapshot(attempt, now)
+	if snap != nil {
+		span.SetAttributes(
+			attribute.Int("kubescape.sync.evaluations", len(snap.Data.Evaluations)),
+			attribute.Int("kubescape.sync.resources", len(snap.Data.Resources)),
+			attribute.Bool("kubescape.sync.partial", snap.Partial),
+		)
+	}
+	telemetry.EndSpan(span, "")
+	telemetry.ObserveSnapshot(domainComp, start)
+	if snap != nil {
+		s.store.PublishCompliance(snap)
+		s.published[domainComp] = true
+		s.domainWarnings[domainComp] = warnings
+		s.domainGaps[domainComp] = gaps
+		s.snapshotHash[domainComp] = fingerprint
+	}
+}
+
 func (s *Syncer) buildAndPublish(ctx context.Context, now time.Time, attempts map[string]time.Time, haveCache bool) {
 	ctx, publishSpan := telemetry.StartSpan(ctx, "kubescape.sync.publish")
 	defer telemetry.EndSpan(publishSpan, "")
-	// Vulnerability snapshot.
-	vStart := time.Now()
-	_, vulnSpan := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
-		attribute.String("kubescape.domain", domainVuln),
-	)
-	vulnSnap, vulnWarnings, vulnGaps, vulnPartial := s.buildVulnerabilitySnapshot(attempts[domainVuln], now)
-	if vulnSnap != nil {
-		vulnSpan.SetAttributes(
-			attribute.Int("kubescape.sync.observations", len(vulnSnap.Data.Observations)),
-			attribute.Bool("kubescape.sync.partial", vulnSnap.Partial),
-		)
-	}
-	telemetry.EndSpan(vulnSpan, "")
-	telemetry.ObserveSnapshot(domainVuln, vStart)
-	cStart := time.Now()
-	_, compSpan := telemetry.StartSpan(ctx, "kubescape.sync.snapshot",
-		attribute.String("kubescape.domain", domainComp),
-	)
-	compSnap, compWarnings, compGaps, compPartial := s.buildComplianceSnapshot(attempts[domainComp], now)
-	if compSnap != nil {
-		compSpan.SetAttributes(
-			attribute.Int("kubescape.sync.evaluations", len(compSnap.Data.Evaluations)),
-			attribute.Int("kubescape.sync.resources", len(compSnap.Data.Resources)),
-			attribute.Bool("kubescape.sync.partial", compSnap.Partial),
-		)
-	}
-	telemetry.EndSpan(compSpan, "")
-	telemetry.ObserveSnapshot(domainComp, cStart)
-	if vulnSnap != nil {
-		s.store.PublishVulnerabilities(vulnSnap)
-		s.published[domainVuln] = true
-		s.domainWarnings[domainVuln] = vulnWarnings
-		s.domainGaps[domainVuln] = vulnGaps
-		_ = vulnPartial
-	}
-	if compSnap != nil {
-		s.store.PublishCompliance(compSnap)
-		s.published[domainComp] = true
-		s.domainWarnings[domainComp] = compWarnings
-		s.domainGaps[domainComp] = compGaps
-		_ = compPartial
-	}
+	s.publishVulnerabilitySnapshot(ctx, attempts[domainVuln], now)
+	s.publishComplianceSnapshot(ctx, attempts[domainComp], now)
 	s.orphanReports = 0
 	s.unattributedRecords = 0
-	if vulnSnap != nil {
-		s.orphanReports = vulnSnap.Data.OrphanReportCount
-		s.unattributedRecords += len(vulnSnap.Data.Unattributed)
+	if snap := s.store.Vulnerabilities(); snap != nil {
+		s.orphanReports = snap.Data.OrphanReportCount
+		s.unattributedRecords += len(snap.Data.Unattributed)
 	}
-	if compSnap != nil {
-		s.unattributedRecords += compSnap.Data.Unattributed + compSnap.Data.Quarantined
+	if snap := s.store.Compliance(); snap != nil {
+		s.unattributedRecords += snap.Data.Unattributed + snap.Data.Quarantined
 	}
 	// Publish operational state after snapshots exist.
 	s.publishOps(now)
@@ -973,7 +1179,7 @@ func (s *Syncer) buildComplianceSnapshot(attempt time.Time, now time.Time) (*sto
 		}
 	}
 	evidenceDisabled := s.profile.EvidenceMode == policy.EvidenceModeDisabled
-	evidenceForbidden := s.evidenceForbidden || s.authDenied[kubescape.SourceWCS]
+	evidenceForbidden := s.evidenceForbidden || s.isAuthDenied(kubescape.SourceWCS)
 	evidenceUnavailable := !evidenceDisabled && (s.evidenceUnavailable || !s.sourceDiscovered(kubescape.SourceWCS))
 	if !evidenceDisabled && wcs != nil && !evidenceForbidden {
 		for _, key := range sortedEntryKeys(wcs.entries) {
@@ -1123,9 +1329,9 @@ func (s *Syncer) domainAccessDenied(domainName string) bool {
 		return true
 	}
 	if domainName == domainVuln {
-		return s.authDenied[kubescape.SourceVMS] || s.authDenied[kubescape.SourceVM]
+		return s.isAuthDenied(kubescape.SourceVMS) || s.isAuthDenied(kubescape.SourceVM)
 	}
-	return s.authDenied[kubescape.SourceWCSS]
+	return s.isAuthDenied(kubescape.SourceWCSS)
 }
 
 func (s *Syncer) domainState(domainName string) string {
@@ -1202,7 +1408,7 @@ func (s *Syncer) publishOps(now time.Time) {
 			versionMode = "disabled"
 		} else {
 			ds, ok := s.discoverySource(spec.Source)
-			available = ok && ds && !s.authDenied[spec.Source] && !s.discoveryDeny
+			available = ok && ds && !s.isAuthDenied(spec.Source) && !s.discoveryDeny
 			if sc != nil {
 				pending = sc.pendingCount()
 				lastInv = store.CopyTime(sc.lastInventoryAt)

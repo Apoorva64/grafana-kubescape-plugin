@@ -48,7 +48,7 @@ apps:
           maxObjectsPerSource: 20000
           maxListPageBytes: 16777216
           maxObjectBytes: 33554432
-          maxConcurrentDecodeBytes: 67108864
+          maxConcurrentDecodeBytes: 134217728
           healthTimeoutSeconds: 5
           listTimeoutSeconds: 15
           getTimeoutSeconds: 30

@@ -280,3 +280,27 @@ func TestLegacyGrafanaNamespaceAlias(t *testing.T) {
 		t.Fatal("conflicting namespace aliases accepted")
 	}
 }
+
+func TestHighScaleLimitsAccepted(t *testing.T) {
+	raw := validYAML("", "") + `limits:
+  requestsPerSecond: 100
+  burst: 200
+  getWorkers: 16
+  heavyGetWorkers: 8
+`
+	p, err := ParseProfileForTest([]byte(raw), "/tmp/profile.yaml")
+	if err != nil {
+		t.Fatalf("high-scale limits rejected: %v", err)
+	}
+	if p.Limits.RequestsPerSecond != 100 || p.Limits.Burst != 200 || p.Limits.GETWorkers != 16 || p.Limits.HeavyGETWorkers != 8 {
+		t.Fatalf("high-scale limits not preserved: %+v", p.Limits)
+	}
+	tooHigh := strings.Replace(raw, "requestsPerSecond: 100", "requestsPerSecond: 101", 1)
+	if _, err := ParseProfileForTest([]byte(tooHigh), "/tmp/profile.yaml"); err == nil {
+		t.Fatal("requestsPerSecond above cap accepted")
+	}
+	tooManyWorkers := strings.Replace(raw, "getWorkers: 16", "getWorkers: 17", 1)
+	if _, err := ParseProfileForTest([]byte(tooManyWorkers), "/tmp/profile.yaml"); err == nil {
+		t.Fatal("getWorkers above cap accepted")
+	}
+}

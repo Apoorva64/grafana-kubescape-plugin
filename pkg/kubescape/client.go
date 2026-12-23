@@ -46,10 +46,12 @@ type Discovery struct {
 }
 
 type limitedReader struct {
-	r        io.Reader
-	limit    int64
-	used     int64
-	resource string
+	r           io.Reader
+	limit       int64
+	used        int64
+	resource    string
+	sem         *ByteSemaphore
+	reservation int64
 }
 
 func (l *limitedReader) Read(p []byte) (int, error) {
@@ -75,6 +77,15 @@ func (l *limitedReader) Read(p []byte) (int, error) {
 		return 0, &APIError{Kind: ErrKindTooLarge, Code: "response_too_large", Resource: l.resource}
 	}
 	return n, err
+}
+
+// release returns the request's reserved decode budget.
+func (l *limitedReader) release() {
+	if l == nil || l.sem == nil || l.reservation <= 0 {
+		return
+	}
+	l.sem.Release(l.reservation)
+	l.reservation = 0
 }
 
 // Client is the bounded, rate-limited read-only storage client.
@@ -183,7 +194,18 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 	if maxBytes <= 0 {
 		maxBytes = c.limits.MaxObjectBytes
 	}
-	lr := &limitedReader{r: resp.Body, limit: maxBytes, resource: resource}
+	reservation := maxBytes
+	if resp.ContentLength > 0 && resp.ContentLength < reservation {
+		reservation = resp.ContentLength
+	}
+	if c.decodeBytes != nil {
+		if err := c.decodeBytes.Acquire(reqCtx, reservation); err != nil {
+			_ = resp.Body.Close()
+			cancel()
+			return nil, nil, nil, classifyTransportError(reqCtx, err)
+		}
+	}
+	lr := &limitedReader{r: resp.Body, limit: maxBytes, resource: resource, sem: c.decodeBytes, reservation: reservation}
 	return resp, lr, cancel, nil
 }
 
@@ -231,6 +253,7 @@ func (c *Client) Discover(ctx context.Context) (out *Discovery, err error) {
 		return nil, err
 	}
 	defer cancel()
+	defer lr.release()
 	defer func() { _ = resp.Body.Close() }()
 	var payload struct {
 		Kind      string `json:"kind"`
@@ -283,10 +306,6 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 		}
 		telemetry.EndSpan(span, traceErrorCode(err))
 	}()
-	if err := c.decodeBytes.Acquire(ctx, c.limits.MaxListPageBytes); err != nil {
-		return nil, err
-	}
-	defer c.decodeBytes.Release(c.limits.MaxListPageBytes)
 	query := url.Values{}
 	if c.limits.ListPageSize > 0 {
 		query.Set("limit", fmt.Sprintf("%d", c.limits.ListPageSize))
@@ -300,6 +319,7 @@ func (c *Client) ListPage(ctx context.Context, spec ResourceSpec, namespace, con
 		return nil, err
 	}
 	defer cancel()
+	defer lr.release()
 	defer func() { _ = resp.Body.Close() }()
 	defer func() { telemetry.AddDecodedBytes(string(spec.Source), "list", lr.used) }()
 
@@ -400,16 +420,13 @@ func (c *Client) GetObject(ctx context.Context, spec ResourceSpec, namespace, na
 		}
 		telemetry.EndSpan(span, traceErrorCode(err))
 	}()
-	if err := c.decodeBytes.Acquire(ctx, c.limits.MaxObjectBytes); err != nil {
-		return nil, err
-	}
-	defer c.decodeBytes.Release(c.limits.MaxObjectBytes)
 	resp, lr, cancel, err := c.request(ctx, http.MethodGet, spec.ObjectPath(namespace, name), nil, c.timeout(c.limits.GetTimeoutSeconds), c.limits.MaxObjectBytes, string(spec.Source), "change")
 	decoded = lr
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
+	defer lr.release()
 	defer func() { _ = resp.Body.Close() }()
 	defer func() { telemetry.AddDecodedBytes(string(spec.Source), "get", lr.used) }()
 	obj, err = DecodeEnvelope(lr, spec)

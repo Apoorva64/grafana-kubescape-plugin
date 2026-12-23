@@ -39,8 +39,9 @@ type Syncer struct {
 
 	// Writer-owned mutable state. Background loop and direct test calls are
 	// serialized by passMu.
-	passMu sync.Mutex
-	loopMu sync.Mutex
+	passMu  sync.Mutex
+	loopMu  sync.Mutex
+	stateMu sync.Mutex
 
 	sources       map[kubescape.Source]*sourceCache
 	discovery     *kubescape.Discovery
@@ -66,6 +67,7 @@ type Syncer struct {
 	orphanReports       int
 	unattributedRecords int
 	published           map[string]bool
+	snapshotHash        map[string][32]byte
 
 	startOnce   sync.Once
 	ctx         context.Context
@@ -112,6 +114,7 @@ func New(p *policy.Profile, client *kubescape.Client, cat *catalog.Catalog, mgr 
 		domainWarnings:    map[string][]store.Warning{},
 		domainGaps:        map[string][]store.ScopeGap{},
 		published:         map[string]bool{},
+		snapshotHash:      map[string][32]byte{},
 		triggerCh:         make(chan struct{}, 1),
 	}
 	for _, spec := range kubescape.Resources {
