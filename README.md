@@ -103,11 +103,10 @@ The release workflow publishes a versioned ZIP asset named
 https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
 ```
 
-The Grafana Helm chart maps `env` values to Grafana configuration, so the same
-`GF_PLUGINS_PREINSTALL` mechanism works without an init container. The following
-example runs Grafana in the `observability` namespace with an in-cluster
-read-only service account. Adjust the namespace, profile, and version for your
-deployment.
+The Grafana Helm chart supports installing plugins through its `plugins` list,
+including custom ZIP URLs. The following example runs Grafana in the
+`observability` namespace with an in-cluster read-only service account. Adjust
+the namespace, profile, and version for your deployment.
 
 1. Create the namespace and read-only RBAC:
 
@@ -133,9 +132,11 @@ serviceAccount:
   create: false
   name: grafana-kubescape-reader
 
-env:
+plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
-  GF_PLUGINS_PREINSTALL: "apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip"
+  - apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
+
+env:
   # Remove this line if you install a Grafana-signed release.
   GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: apoorva64-kubescape-app
 
@@ -170,9 +171,11 @@ Then open **Administration → Plugins → Kubescape Security** or the configure
 
 Notes:
 
-- `GF_PLUGINS_PREINSTALL` installs plugins in the background while Grafana
-  starts. If you need Grafana startup to block until the plugin is installed,
-  use `GF_PLUGINS_PREINSTALL_SYNC` with the same value instead.
+- The chart’s `plugins` list translates to Grafana’s preinstall mechanism
+  during chart startup (using `GF_PLUGINS_PREINSTALL_SYNC` in recent chart
+  versions). If your chart version requires it explicitly, set
+  `env.GF_PLUGINS_PREINSTALL` or `env.GF_PLUGINS_PREINSTALL_SYNC` to
+  `apoorva64-kubescape-app@1.0.6@<ZIP URL>` instead of using `plugins:`.
 - The plugin ZIP is installed into `/var/lib/grafana/plugins`; ensure the
   chart’s persistence/volume configuration keeps that directory persistent.
 - The current release workflow produces unsigned artifacts unless signing is
