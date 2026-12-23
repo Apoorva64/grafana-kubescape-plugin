@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.11 (2026-12-23)
+
+- Raise configurable sync scale limits to 100 req/s, burst 200, 16 GET workers and 8 heavy GET workers.
+- Reserve decode budget from response Content-Length when available, raise the default decode budget to 128 MiB and return reservations after decoding.
+- Reuse unchanged published snapshots on clean sync passes and only rebuild dirty domains.
+- Run vulnerability and compliance sync pipelines concurrently.
+- Update example profiles and document large-cluster tuning.
+
 ## 1.0.10 (2026-12-23)
 
 - Fix Go staticcheck lint findings in tracing and in-cluster tests.
