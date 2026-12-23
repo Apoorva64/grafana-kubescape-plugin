@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10 (2026-12-23)
+
+- Fix Go staticcheck lint findings in tracing and in-cluster tests.
+- Give native select controls (rows per page, row status, diagnostic status) an explicit 32px height and consistent shared styling.
+
 ## 1.0.9 (2026-12-23)
 
 - Add OpenTelemetry tracing across API requests, query preparation, sync passes, discovery/inventory/fetch, snapshot publication, health checks, plugin startup/reload, and Kubernetes Storage requests with W3C propagation. Span attributes remain bounded and secret-free; document Grafana OTLP configuration.
