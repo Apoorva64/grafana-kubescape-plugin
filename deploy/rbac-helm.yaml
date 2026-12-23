@@ -1,0 +1,36 @@
+# Additional read-only Storage access for the ServiceAccount created by the
+# Grafana Helm chart. Configure the chart with:
+#   serviceAccount:
+#     create: true
+#     name: grafana-kubescape-reader
+# and keep automountServiceAccountToken enabled. No ServiceAccount is created
+# here: Helm creates it and this binding grants the plugin permissions.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: grafana-kubescape-read
+rules:
+  - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+    resources:
+      - vulnerabilitymanifestsummaries
+      - vulnerabilitymanifests
+      - workloadconfigurationscansummaries
+    verbs: ["get", "list"]
+  # Remove this rule when evidenceMode is disabled (summary-only profile).
+  - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+    resources:
+      - workloadconfigurationscans
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: grafana-kubescape-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: grafana-kubescape-read
+subjects:
+  - kind: ServiceAccount
+    name: grafana-kubescape-reader
+    namespace: observability

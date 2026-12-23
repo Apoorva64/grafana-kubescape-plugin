@@ -35,7 +35,7 @@
 go test ./pkg/...
 go test -race ./pkg/...
 go vet ./pkg/...
-go build -o dist/gpx_backend ./pkg
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
 # Grafana's backend loader resolves the platform-suffixed executable name on Linux/amd64.
 cp dist/gpx_backend dist/gpx_backend_linux_amd64
 ```
@@ -62,7 +62,7 @@ The repository includes a test-only deployment profile and dummy kubeconfig in `
 ```bash
 # Build the plugin into dist first
 npm run build
-go build -o dist/gpx_backend ./pkg
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
 cp dist/gpx_backend dist/gpx_backend_linux_amd64
 
 # Start the test Grafana instance

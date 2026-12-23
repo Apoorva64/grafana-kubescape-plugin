@@ -247,3 +247,21 @@ func TestAllNamespacesWildcard(t *testing.T) {
 		}
 	}
 }
+
+func TestParseProfileJSONDetailedErrors(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{`{"profileId":"x","unknown":true}`, "unknown field unknown"},
+		{`{"profileId":123}`, "field profileId has an invalid type"},
+		{`{`, "malformed JSON"},
+		{`{"profileId":"x"}`, "clusterId"},
+	}
+	for _, tc := range cases {
+		_, err := ParseProfileJSON([]byte(tc.raw))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("ParseProfileJSON(%s) err=%v want containing %q", tc.raw, err, tc.want)
+		}
+	}
+}

@@ -199,7 +199,17 @@ func LoadProfile(path string) (*Profile, error) {
 
 func sanitizedYAMLError(err error) error {
 	msg := err.Error()
-	// YAML type errors can echo values; keep only the structural prefix.
+	// YAML type errors can echo values; only extract a safe unknown-field
+	// diagnostic, otherwise keep just the structural prefix.
+	if idx := strings.Index(msg, "field "); idx >= 0 {
+		rest := msg[idx+len("field "):]
+		if end := strings.IndexAny(rest, " \n\r\t"); end > 0 {
+			field := rest[:end]
+			if len(field) <= 128 && profileIDPattern.MatchString(field) {
+				return fmt.Errorf("unknown field %s", field)
+			}
+		}
+	}
 	if i := strings.Index(msg, ":\n"); i >= 0 {
 		msg = msg[:i]
 	}
@@ -220,17 +230,50 @@ func ParseProfileJSON(raw []byte) (*Profile, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&p); err != nil {
-		return nil, errors.New("invalid profile settings")
+		return nil, fmt.Errorf("invalid profile settings: %w", sanitizedJSONProfileError(err))
 	}
 	var extra any
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return nil, errors.New("invalid profile settings")
+		return nil, errors.New("invalid profile settings: unexpected trailing content")
 	}
 	p.SourcePath = "jsonData"
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
 	return &p, nil
+}
+
+// sanitizedJSONProfileError keeps validation diagnostics useful without
+// echoing arbitrary configured values into logs or API errors.
+func sanitizedJSONProfileError(err error) error {
+	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return errors.New("malformed JSON")
+	}
+	var syntaxErr *json.SyntaxError
+	if errors.As(err, &syntaxErr) {
+		return errors.New("malformed JSON")
+	}
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		field := strings.TrimSpace(typeErr.Field)
+		if field != "" && len(field) <= 128 {
+			return fmt.Errorf("field %s has an invalid type", field)
+		}
+		return errors.New("a field has an invalid type")
+	}
+	msg := err.Error()
+	const unknownPrefix = "json: unknown field "
+	if strings.HasPrefix(msg, unknownPrefix) {
+		field := strings.Trim(strings.TrimPrefix(msg, unknownPrefix), "\"")
+		if len(field) > 128 {
+			field = field[:128]
+		}
+		if field != "" {
+			return fmt.Errorf("unknown field %s", field)
+		}
+		return errors.New("unknown field")
+	}
+	return errors.New("unsupported or malformed profile settings")
 }
 
 // ParseProfileForTest decodes and validates from bytes; used by tests.

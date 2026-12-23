@@ -2,6 +2,7 @@ package kubescape
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/url"
@@ -12,11 +13,17 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+	certutil "k8s.io/client-go/util/cert"
 
 	"github.com/myorg/backend/pkg/policy"
 )
 
 const maxKubeconfigBytes = 1 << 20
+
+var (
+	inClusterTokenFile  = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+	inClusterRootCAFile = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+)
 
 // BuildRESTConfig creates a read-only Kubernetes client config from the
 // deployment profile. It never discovers KUBECONFIG or home directories.
@@ -28,7 +35,7 @@ func BuildRESTConfig(p *policy.Profile) (*rest.Config, error) {
 	var err error
 	switch p.ConnectionMode {
 	case policy.ConnectionInCluster:
-		cfg, err = rest.InClusterConfig()
+		cfg, err = inClusterRESTConfig()
 		if err != nil {
 			return nil, &APIError{Kind: ErrKindInvalidConfig, Code: "in_cluster_config_unavailable"}
 		}
@@ -49,6 +56,37 @@ func BuildRESTConfig(p *policy.Profile) (*rest.Config, error) {
 	cfg.UserAgent = "apoorva64-kubescape-app/read-only"
 	cfg.Impersonate = rest.ImpersonationConfig{}
 	return cfg, nil
+}
+
+// inClusterRESTConfig mirrors client-go's InClusterConfig while tolerating
+// Grafana's backend-plugin environment filtering. Grafana launches backend
+// plugin subprocesses with a restricted environment, which can omit the
+// KUBERNETES_SERVICE_HOST/PORT variables even though the projected service
+// account token, CA and cluster DNS are present. When both variables are
+// absent, fall back to the standard in-cluster API service DNS name and port.
+func inClusterRESTConfig() (*rest.Config, error) {
+	host := strings.TrimSpace(os.Getenv("KUBERNETES_SERVICE_HOST"))
+	port := strings.TrimSpace(os.Getenv("KUBERNETES_SERVICE_PORT"))
+	if host == "" && port == "" {
+		host = "kubernetes.default.svc"
+		port = "443"
+	}
+	if host == "" || port == "" {
+		return nil, rest.ErrNotInCluster
+	}
+	token, err := os.ReadFile(inClusterTokenFile)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := certutil.NewPool(inClusterRootCAFile); err != nil {
+		return nil, fmt.Errorf("invalid in-cluster CA: %w", err)
+	}
+	return &rest.Config{
+		Host:            "https://" + net.JoinHostPort(host, port),
+		TLSClientConfig: rest.TLSClientConfig{CAFile: inClusterRootCAFile},
+		BearerToken:     string(token),
+		BearerTokenFile: inClusterTokenFile,
+	}, nil
 }
 
 func loadKubeconfig(p *policy.Profile) (*rest.Config, error) {

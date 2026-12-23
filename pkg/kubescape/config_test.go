@@ -2,6 +2,9 @@ package kubescape
 
 import (
 	"encoding/base64"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +12,13 @@ import (
 
 	"github.com/myorg/backend/pkg/policy"
 )
+
+func newTLSTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+}
 
 func writeKubeconfig(t *testing.T, dir, yaml string) string {
 	t.Helper()
@@ -131,5 +141,47 @@ bindings:
 `
 	if _, err := policy.ParseProfileForTest([]byte(yaml), filepath.Join(dir, "profile.yaml")); err == nil {
 		t.Fatal("in-cluster credential profile accepted")
+	}
+}
+
+func TestInClusterFallbackWithoutServiceEnv(t *testing.T) {
+	dir := t.TempDir()
+	token := filepath.Join(dir, "token")
+	caPath := filepath.Join(dir, "ca.crt")
+	server := newTLSTestServer(t)
+	defer server.Close()
+	caPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	if err := os.WriteFile(token, []byte("test-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(caPath, caPEM, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	oldToken, oldCA := inClusterTokenFile, inClusterRootCAFile
+	inClusterTokenFile, inClusterRootCAFile = token, caPath
+	t.Cleanup(func() {
+		inClusterTokenFile, inClusterRootCAFile = oldToken, oldCA
+	})
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+	t.Setenv("KUBERNETES_SERVICE_PORT", "")
+
+	p := &policy.Profile{
+		ProfileID: "test", ClusterID: "lab", AppID: policy.PluginID,
+		GrafanaNamespace: "default", ConnectionMode: policy.ConnectionInCluster,
+		KubescapeNamespace: "kubescape", PolicyGeneration: "1",
+		NamespaceCeiling: []string{"shop"},
+		Bindings:         []policy.Binding{{Role: "Admin", Namespaces: []string{"shop"}, ClusterScoped: true, Unrestricted: true, Operate: true}},
+		EvidenceMode:     policy.EvidenceModeDisabled,
+		Sync:             policy.DefaultSyncConfig(), Limits: policy.DefaultLimitsConfig(),
+	}
+	cfg, err := BuildRESTConfig(p)
+	if err != nil {
+		t.Fatalf("fallback config: %v", err)
+	}
+	if cfg.Host != "https://kubernetes.default.svc:443" || cfg.BearerToken != "test-token" || cfg.BearerTokenFile != token || cfg.TLSClientConfig.CAFile != caPath {
+		t.Fatalf("fallback config = %+v", cfg)
+	}
+	if cfg.QPS != 0 || cfg.Burst != 0 {
+		t.Fatalf("bounded client settings lost: %+v", cfg)
 	}
 }

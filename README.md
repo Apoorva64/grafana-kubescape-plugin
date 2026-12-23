@@ -36,7 +36,7 @@ npm ci
 npm run build
 
 # Build the Go backend for the Grafana host platform (Linux/amd64 shown).
-GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
 cp dist/gpx_backend dist/gpx_backend_linux_amd64
 
 VERSION=$(node -p "require('./package.json').version")
@@ -55,7 +55,7 @@ Install on a standalone Grafana host:
 ```bash
 PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
 sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
-sudo unzip -q apoorva64-kubescape-app-1.0.6.zip -d "${PLUGINS_DIR}"
+sudo unzip -q apoorva64-kubescape-app-1.0.7.zip -d "${PLUGINS_DIR}"
 sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
 sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
@@ -82,7 +82,7 @@ Example:
 
 ```bash
 docker run -d --name grafana -p 3000:3000 \
-  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip" \
+  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.7@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.7/apoorva64-kubescape-app-1.0.7.zip" \
   -e "GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app" \
   -v grafana-data:/var/lib/grafana \
   grafana/grafana:13.2.0
@@ -100,7 +100,7 @@ The release workflow publishes a versioned ZIP asset named
 `apoorva64-kubescape-app-<version>.zip` on each `v*` GitHub release. For example:
 
 ```text
-https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
+https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.7/apoorva64-kubescape-app-1.0.7.zip
 ```
 
 The Grafana Helm chart supports installing plugins through its `plugins` list,
@@ -108,12 +108,17 @@ including custom ZIP URLs. The following example runs Grafana in the
 `observability` namespace with an in-cluster read-only service account. Adjust
 the namespace, profile, and version for your deployment.
 
-1. Create the namespace and read-only RBAC:
+1. Create the namespace and grant read-only Storage permissions to the
+ServiceAccount that the Helm chart will create (`grafana-kubescape-reader`):
 
 ```bash
 kubectl create namespace observability
-kubectl apply -f deploy/rbac.yaml
+kubectl apply -f deploy/rbac-helm.yaml
 ```
+
+`deploy/rbac-helm.yaml` contains the ClusterRole and ClusterRoleBinding, but no
+ServiceAccount resource; Helm creates the ServiceAccount and Kubernetes mounts
+its token. For non-Helm deployments, use `deploy/rbac.yaml` instead.
 
 2. Provision the plugin profile from `provisioning/plugins/apps.yaml` (edit
 `grafanaNamespace`, `namespaceCeiling`, and bindings first if your Grafana
@@ -123,37 +128,44 @@ namespace differs):
 kubectl create configmap kubescape-plugin-provisioning -n observability \
   --from-file=apps.yaml=provisioning/plugins/apps.yaml \
   --dry-run=client -o yaml | kubectl apply -f -
+kubectl label configmap kubescape-plugin-provisioning -n observability \
+  grafana_plugin=1 --overwrite
 ```
+
+(`grafanaNamespace` in the profile is `default` for self-hosted Grafana; this is
+Grafana's plugin context namespace, not the Kubernetes namespace of the pod.
+Change it only if your Grafana reports a different plugin context namespace.)
 
 3. Create a Helm values file, for example `values-kubescape.yaml`:
 
 ```yaml
 serviceAccount:
-  create: false
+  create: true
   name: grafana-kubescape-reader
+automountServiceAccountToken: true
 
 plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
-  - apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
+  - apoorva64-kubescape-app@1.0.7@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.7/apoorva64-kubescape-app-1.0.7.zip
 
 env:
   # Remove this line if you install a Grafana-signed release.
   GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: apoorva64-kubescape-app
 
-extraConfigmapMounts:
-  - name: kubescape-plugin-provisioning
-    mountPath: /etc/grafana/provisioning/plugins/apps.yaml
-    subPath: apps.yaml
-    configMap: kubescape-plugin-provisioning
-    readOnly: true
+sidecar:
+  plugins:
+    enabled: true
+    label: grafana_plugin
+    labelValue: "1"
+    resource: configmap
 ```
 
 4. Install or upgrade Grafana with Helm:
 
 ```bash
-helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add grafana-community https://grafana-community.github.io/helm-charts/
 helm repo update
-helm upgrade --install grafana grafana/grafana \
+helm upgrade --install grafana grafana-community/grafana \
   --namespace observability \
   --create-namespace \
   -f values-kubescape.yaml
@@ -175,7 +187,7 @@ Notes:
   during chart startup (using `GF_PLUGINS_PREINSTALL_SYNC` in recent chart
   versions). If your chart version requires it explicitly, set
   `env.GF_PLUGINS_PREINSTALL` or `env.GF_PLUGINS_PREINSTALL_SYNC` to
-  `apoorva64-kubescape-app@1.0.6@<ZIP URL>` instead of using `plugins:`.
+  `apoorva64-kubescape-app@1.0.7@<ZIP URL>` instead of using `plugins:`.
 - The plugin ZIP is installed into `/var/lib/grafana/plugins`; ensure the
   chart’s persistence/volume configuration keeps that directory persistent.
 - The current release workflow produces unsigned artifacts unless signing is
@@ -184,8 +196,21 @@ Notes:
 - In-cluster mode needs no kubeconfig. For mounted-kubeconfig mode, add a Secret
   volume and set `connectionMode: mounted-kubeconfig` and `credential` in the
   profile ConfigMap instead of the in-cluster example.
-- Ensure the Grafana pod runs as `grafana-kubescape-reader` and that the
-  Storage CRDs from `deploy/rbac.yaml` are installed in the cluster.
+- `serviceAccount.create: true` makes Helm create and use
+  `grafana-kubescape-reader`; `deploy/rbac-helm.yaml` grants that chart-created
+  ServiceAccount read-only Storage permissions. Ensure `automountServiceAccountToken: true`
+  so the plugin can use the in-cluster projected token.
+- The `sidecar.plugins` sidecar watches the labeled ConfigMap and reloads
+  `apps.yaml` dynamically. This avoids needing to restart Grafana after plugin
+  provisioning changes. For a static mount instead, ensure the plugin is
+  installed before Grafana starts.
+- The plugin backend only sees the service-account token and CA files; Grafana
+  filters general environment variables for backend subprocesses, so in-cluster
+  mode falls back to `https://kubernetes.default.svc:443` when
+  `KUBERNETES_SERVICE_HOST`/`KUBERNETES_SERVICE_PORT` are absent.
+- Install the Grafana Community chart (`grafana-community/grafana`, currently
+  15.x with Grafana 13.4.1). The deprecated `grafana/grafana` chart defaults to
+  Grafana 12.x, which is below the plugin's minimum 13.2.0 dependency.
 
 The page routes are:
    - `/a/apoorva64-kubescape-app/overview` (default; vulnerability and compliance statistics)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 (2026-12-23)
+
+- Add detailed, secret-free configuration error logging for invalid profile settings and startup failures.
+- Fix in-cluster mode when Grafana filters `KUBERNETES_SERVICE_HOST`/`KUBERNETES_SERVICE_PORT` from backend plugin processes; fall back to the standard Kubernetes service DNS endpoint with the projected service account token and CA.
+- Document Helm installation with the Grafana Community chart, chart-created ServiceAccount RBAC (`deploy/rbac-helm.yaml`), and the plugins provisioning sidecar.
+- Document static `CGO_ENABLED=0` backend builds for Docker/distroless deployments.
+
 ## 1.0.6 (2026-12-23)
 
 - Fix rows-per-page selection on dedicated detail tables.

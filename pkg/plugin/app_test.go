@@ -241,3 +241,20 @@ users:
 	}
 	app.Dispose()
 }
+
+func TestInvalidProfileSettingsIncludeSafeReason(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want string
+	}{
+		{`{"profile":{"profileId":"x"}}`, "clusterId"},
+		{`{"profile":{"profileId":"x","unknownField":true}}`, "unknown field unknownField"},
+		{`{"profile":{"profileId":"x","clusterId":"c","appId":"wrong","grafanaNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}}`, "appId must match"},
+	}
+	for _, tc := range cases {
+		_, err := parseAppSettings(json.RawMessage(tc.raw))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("parseAppSettings(%s) err=%v want containing %q", tc.raw, err, tc.want)
+		}
+	}
+}

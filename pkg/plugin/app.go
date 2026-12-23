@@ -49,6 +49,28 @@ type appSettingsConfig struct {
 	Profile     *policy.Profile
 }
 
+func logConfigError(stage string, err error) {
+	if err == nil {
+		return
+	}
+	log.DefaultLogger.Error("apoorva64-kubescape-app configuration error", "stage", stage, "reason", err.Error())
+}
+
+func logConfigLoaded(source string, p *policy.Profile) {
+	if p == nil {
+		return
+	}
+	log.DefaultLogger.Info("apoorva64-kubescape-app configuration loaded",
+		"source", source,
+		"profileId", p.ProfileID,
+		"clusterId", p.ClusterID,
+		"grafanaNamespace", p.GrafanaNamespace,
+		"connectionMode", p.ConnectionMode,
+		"evidenceMode", p.EvidenceMode,
+		"ceilingEntries", len(p.NamespaceCeiling),
+	)
+}
+
 type runtime struct {
 	profile     *policy.Profile
 	client      *kubescape.Client
@@ -77,6 +99,7 @@ type App struct {
 func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
 	settingsConfig, err := parseAppSettings(settings.JSONData)
 	if err != nil {
+		logConfigError("parse_app_settings", err)
 		return nil, err
 	}
 	explicitPath := strings.TrimSpace(os.Getenv(profilePathEnv))
@@ -86,6 +109,7 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	}
 	var baseProfile *policy.Profile
 	fileBacked := false
+	profileSource := "jsonData.profile"
 	switch {
 	case explicitPath != "":
 		// An explicitly configured deployment profile remains supported and
@@ -93,12 +117,15 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 		// If that optional path is absent, fall back to jsonData when present.
 		if _, statErr := os.Stat(explicitPath); statErr != nil && settingsConfig.Profile != nil {
 			baseProfile = settingsConfig.Profile
+			profileSource = "jsonData.profile (configured profile file is absent)"
 		} else {
 			baseProfile, err = policy.LoadProfile(explicitPath)
 			if err != nil {
+				logConfigError("load_profile_file", err)
 				return nil, fmt.Errorf("configuration error: %w", err)
 			}
 			fileBacked = true
+			profileSource = "KUBESCAPE_SECURITY_PROFILE file"
 		}
 	case settingsConfig.Profile != nil:
 		// Profile configuration moved to Grafana plugin jsonData.
@@ -106,9 +133,11 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	default:
 		baseProfile, err = policy.LoadProfile(path)
 		if err != nil {
+			logConfigError("load_default_profile_file", err)
 			return nil, fmt.Errorf("configuration error: %w", err)
 		}
 		fileBacked = true
+		profileSource = "default profile file"
 	}
 	profile := cloneProfile(baseProfile)
 	if settingsConfig.ClusterName != "" {
@@ -122,6 +151,7 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	}
 	rt, err := buildRuntime(profile)
 	if err != nil {
+		logConfigError("build_runtime", err)
 		return nil, fmt.Errorf("configuration error: %w", err)
 	}
 	app.current.Store(rt)
@@ -131,6 +161,7 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	} else {
 		close(app.watchDone)
 	}
+	logConfigLoaded(profileSource, profile)
 	return app, nil
 }
 
@@ -195,7 +226,7 @@ func parseAppSettings(raw json.RawMessage) (appSettingsConfig, error) {
 		}
 		profile, err := policy.ParseProfileJSON(rawProfile)
 		if err != nil {
-			return cfg, errors.New("configuration error: invalid profile configuration")
+			return cfg, fmt.Errorf("configuration error: invalid profile configuration: %w", err)
 		}
 		cfg.Profile = profile
 		return cfg, nil
@@ -207,31 +238,52 @@ func parseAppSettings(raw json.RawMessage) (appSettingsConfig, error) {
 		}
 		profile, err := policy.ParseProfileJSON(flat)
 		if err != nil {
-			return cfg, errors.New("configuration error: invalid profile configuration")
+			return cfg, fmt.Errorf("configuration error: invalid profile configuration: %w", err)
 		}
 		cfg.Profile = profile
 	}
 	return cfg, nil
 }
 
+func fileReadable(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	return true
+}
+
 func buildRuntime(profile *policy.Profile) (*runtime, error) {
 	cfg, err := kubescape.BuildRESTConfig(profile)
 	if err != nil {
+		logConfigError("build_rest_config", err)
+		if profile != nil && profile.ConnectionMode == policy.ConnectionInCluster {
+			log.DefaultLogger.Error("apoorva64-kubescape-app in-cluster configuration diagnostics",
+				"hostEnvSet", strings.TrimSpace(os.Getenv("KUBERNETES_SERVICE_HOST")) != "",
+				"portEnvSet", strings.TrimSpace(os.Getenv("KUBERNETES_SERVICE_PORT")) != "",
+				"tokenReadable", fileReadable("/var/run/secrets/kubernetes.io/serviceaccount/token"),
+				"caReadable", fileReadable("/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"),
+			)
+		}
 		return nil, errors.New("deployment credential is unavailable or invalid")
 	}
 	client, err := kubescape.NewClient(cfg, profile.Limits)
 	if err != nil {
+		logConfigError("build_kube_client", err)
 		return nil, errors.New("kubernetes client configuration is invalid")
 	}
 	cat, err := catalog.Load()
 	if err != nil {
 		client.CloseIdleConnections()
+		logConfigError("load_catalog", err)
 		return nil, errors.New("embedded catalog is invalid")
 	}
 	mgr := store.NewManager()
 	sync, err := syncer.New(profile, client, cat, mgr)
 	if err != nil {
 		client.CloseIdleConnections()
+		logConfigError("initialize_reconciler", err)
 		return nil, errors.New("reconciler could not be initialized")
 	}
 	engine := query.New(profile, mgr)
@@ -289,6 +341,7 @@ func (a *App) reloadIfChanged() {
 	}
 	loaded, err := policy.LoadProfile(a.profilePath)
 	if err != nil {
+		logConfigError("reload_profile_file", err)
 		old := a.current.Swap(nil)
 		a.configErr = errors.New("configuration error: deployment policy is unavailable or invalid")
 		a.disposeRuntime(old)
@@ -305,6 +358,7 @@ func (a *App) reloadIfChanged() {
 	}
 	rt, err := buildRuntime(fresh)
 	if err != nil {
+		logConfigError("reload_build_runtime", err)
 		old = a.current.Swap(nil)
 		a.configErr = err
 		a.disposeRuntime(old)
@@ -314,6 +368,7 @@ func (a *App) reloadIfChanged() {
 	a.configErr = nil
 	rt.syncer.Start(context.Background())
 	a.disposeRuntime(old)
+	logConfigLoaded("reloaded profile file", fresh)
 }
 
 func profilesEquivalent(a, b *policy.Profile) bool {
