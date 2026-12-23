@@ -3,7 +3,7 @@
 profileId: e2e-test
 clusterId: e2e-cluster
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: mounted-kubeconfig
 kubescapeNamespace: kubescape
 displayName: E2E Test Cluster

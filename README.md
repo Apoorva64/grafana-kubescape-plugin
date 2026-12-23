@@ -121,7 +121,7 @@ ServiceAccount resource; Helm creates the ServiceAccount and Kubernetes mounts
 its token. For non-Helm deployments, use `deploy/rbac.yaml` instead.
 
 2. Provision the plugin profile from `provisioning/plugins/apps.yaml` (edit
-`grafanaNamespace`, `namespaceCeiling`, and bindings first if your Grafana
+`kubeContextNamespace`, `namespaceCeiling`, and bindings first if your Grafana
 namespace differs):
 
 ```bash
@@ -132,7 +132,7 @@ kubectl label configmap kubescape-plugin-provisioning -n observability \
   grafana_plugin=1 --overwrite
 ```
 
-(`grafanaNamespace` in the profile is `default` for self-hosted Grafana; this is
+(`kubeContextNamespace` in the profile is `default` for self-hosted Grafana; this is
 Grafana's plugin context namespace, not the Kubernetes namespace of the pod.
 Change it only if your Grafana reports a different plugin context namespace.)
 
@@ -235,7 +235,7 @@ Profiles can be stored in Grafana plugin `jsonData.profile` (recommended; see `p
 | Field | Behavior |
 |---|---|
 | `profileId`, `clusterId`, `appId` | Required stable IDs. `appId` must be `apoorva64-kubescape-app`. |
-| `grafanaNamespace` | Exact trusted Grafana context namespace. Mismatch denies all resource requests. |
+| `kubeContextNamespace` | Exact trusted Grafana context namespace. Mismatch denies all resource requests. |
 | `connectionMode` | `in-cluster` or `mounted-kubeconfig` (production). `dev-local` is compiled out unless built with `-tags devlocal` in an isolated development build. |
 | `kubescapeNamespace` | Default `kubescape`; used for report namespace fallback, not as a target namespace grant. |
 | `displayName` | Friendly label overrideable at runtime via Grafana `clusterName`; changing it does not change resource identities. |
@@ -303,6 +303,53 @@ Errors use `{"error":{"code","message","requestId"}}` with stable HTTP mappings 
 The backend registers Prometheus metrics under the `kubescape_plugin_` prefix through the SDK collector path: `sync_total`, `sync_duration_seconds`, `sync_last_success_timestamp_seconds`, `sync_objects_total`, `sync_pending_objects`, `kubernetes_requests_total`, `kubernetes_request_duration_seconds`, `kubernetes_decoded_bytes_total`, `limiter_wait_seconds`, `kubernetes_throttled_total`, `cache_entries`, `cache_lookups_total`, `snapshot_build_duration_seconds`, `snapshot_publications_total`, `snapshot_content_age_seconds`, `inventory_age_seconds`, `query_duration_seconds`, `query_response_bytes`, `query_errors_total`, `authz_denied_total`, `rejected_objects_total`, `revision_conflicts_total`. Labels are bounded route/resource/domain/result values; no CVE IDs, namespaces, users, object names, URLs, digests or revision tokens are labels.
 
 Audit logs record fixed configuration/sync/authorization event names and outcomes without raw parameters; application logs never include kubeconfig data, tokens, raw report bodies or CVE descriptions. Protect `/metrics` and Grafana logs as operational data.
+
+## Showing backend logs and diagnosing 503 errors
+
+Plugin backend logs are emitted through Grafana's backend logger with the
+`plugin.apoorva64-kubescape-app` logger name.
+
+Docker:
+
+```bash
+docker logs -f <grafana-container> 2>&1 | grep -E 'apoorva64-kubescape-app|kubescape'
+```
+
+Kubernetes / Helm:
+
+```bash
+kubectl logs -n observability deploy/grafana -c grafana -f \
+  | grep -E 'apoorva64-kubescape-app|kubescape'
+```
+
+Useful diagnostics for a `503` response:
+
+```bash
+# Plugin backend health (no operator permission required)
+curl -sS -u admin:admin \
+  http://localhost:3000/api/plugins/apoorva64-kubescape-app/health
+
+# Operator-only operational status: source reachability, pending work, warnings
+curl -sS -u admin:admin \
+  http://localhost:3000/api/plugins/apoorva64-kubescape-app/resources/v1/status
+
+# Operator-only sync status
+curl -sS -u admin:admin \
+  http://localhost:3000/api/plugins/apoorva64-kubescape-app/resources/v1/sync
+```
+
+A `503` error body uses one of these codes:
+
+- `initializing` — the first snapshot is not published yet.
+- `sync_unavailable` — no required source inventory is available or it is stale beyond `staleServeSeconds`.
+- `source_access_denied` — the Kubernetes service account / credential is denied access to required Storage resources.
+- `invalid_config` — the profile is missing or invalid.
+
+Backend logs now include configuration stages/reasons, `authz_denied` entries
+with the current Grafana `role`, `contextNamespace`,
+`expectedKubeContextNamespace`, and a fixed denial reason, and `query_error`
+entries with the response code/reason for 5xx responses. Set
+`GF_LOG_LEVEL=debug` if you also need Grafana's SDK/framework debug logs.
 
 ## Runbook
 

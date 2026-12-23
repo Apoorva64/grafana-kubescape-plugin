@@ -35,7 +35,7 @@ func profileForKubeconfig(t *testing.T, dir, path, mode string) *policy.Profile 
 	yaml := `profileId: test
 clusterId: lab
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: ` + mode + `
 ` + cred + `policyGeneration: "1"
 namespaceCeiling: [shop]
@@ -124,7 +124,7 @@ func TestInClusterRejectsKubeconfig(t *testing.T) {
 	yaml := `profileId: test
 clusterId: lab
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: in-cluster
 credential:
   kubeconfigPath: /tmp/foo
@@ -167,7 +167,7 @@ func TestInClusterFallbackWithoutServiceEnv(t *testing.T) {
 
 	p := &policy.Profile{
 		ProfileID: "test", ClusterID: "lab", AppID: policy.PluginID,
-		GrafanaNamespace: "default", ConnectionMode: policy.ConnectionInCluster,
+		KubeContextNamespace: "default", ConnectionMode: policy.ConnectionInCluster,
 		KubescapeNamespace: "kubescape", PolicyGeneration: "1",
 		NamespaceCeiling: []string{"shop"},
 		Bindings:         []policy.Binding{{Role: "Admin", Namespaces: []string{"shop"}, ClusterScoped: true, Unrestricted: true, Operate: true}},

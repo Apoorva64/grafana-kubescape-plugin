@@ -5,7 +5,7 @@ profileId: security-lab
 clusterId: cluster-01
 appId: apoorva64-kubescape-app
 # Must exactly match the trusted Grafana plugin context namespace.
-grafanaNamespace: default
+kubeContextNamespace: default
 # in-cluster or mounted-kubeconfig. dev-local exists only in isolation builds
 # compiled with -tags devlocal and is rejected by production builds.
 connectionMode: in-cluster

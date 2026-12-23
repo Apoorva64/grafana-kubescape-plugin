@@ -381,7 +381,7 @@ func TestTriggerCoalescingAndDisposeT27(t *testing.T) {
 
 func TestQueryPathUsesNoClientT30(t *testing.T) {
 	// The query engine is constructed with no Kubernetes client at all.
-	p := &policy.Profile{ClusterID: "c", ProfileID: "p", AppID: policy.PluginID, ConnectionMode: policy.ConnectionInCluster, GrafanaNamespace: "default", DisplayName: "c", KubescapeNamespace: "kubescape", PolicyGeneration: "1", NamespaceCeiling: []string{"shop"}, EvidenceMode: policy.EvidenceModeSanitized, Sync: policy.DefaultSyncConfig(), Limits: policy.DefaultLimitsConfig(), Bindings: []policy.Binding{{Role: "Admin", Namespaces: []string{"shop"}, ClusterScoped: true, Unrestricted: true, Operate: true}}}
+	p := &policy.Profile{ClusterID: "c", ProfileID: "p", AppID: policy.PluginID, ConnectionMode: policy.ConnectionInCluster, KubeContextNamespace: "default", DisplayName: "c", KubescapeNamespace: "kubescape", PolicyGeneration: "1", NamespaceCeiling: []string{"shop"}, EvidenceMode: policy.EvidenceModeSanitized, Sync: policy.DefaultSyncConfig(), Limits: policy.DefaultLimitsConfig(), Bindings: []policy.Binding{{Role: "Admin", Namespaces: []string{"shop"}, ClusterScoped: true, Unrestricted: true, Operate: true}}}
 	if err := p.Validate(); err != nil {
 		t.Fatal(err)
 	}

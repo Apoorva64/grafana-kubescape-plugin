@@ -13,7 +13,7 @@ func testProfile(t *testing.T, ceiling []string, bindings []policy.Binding) *pol
 	t.Helper()
 	p := &policy.Profile{
 		ProfileID: "test-profile", ClusterID: "cluster-test", AppID: policy.PluginID,
-		GrafanaNamespace: "default", ConnectionMode: policy.ConnectionInCluster,
+		KubeContextNamespace: "default", ConnectionMode: policy.ConnectionInCluster,
 		KubescapeNamespace: "kubescape", DisplayName: "Test Cluster",
 		PolicyGeneration: "1", NamespaceCeiling: ceiling, Bindings: bindings,
 		EvidenceMode: policy.EvidenceModeSanitized, Sync: policy.DefaultSyncConfig(), Limits: policy.DefaultLimitsConfig(),

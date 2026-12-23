@@ -15,7 +15,7 @@ func validYAML(kubePath string, allowedRoot string) string {
 	return `profileId: test-profile
 clusterId: lab-01
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: ` + map[bool]string{true: "mounted-kubeconfig", false: "in-cluster"}[kubePath != ""] + `
 kubescapeNamespace: kubescape
 displayName: Lab
@@ -144,7 +144,7 @@ func TestProfileRejectionsT23(t *testing.T) {
 			return strings.Replace(s, "appId: apoorva64-kubescape-app", "appId: other-app", 1)
 		}},
 		{"empty grafana namespace", func(s string) string {
-			return strings.Replace(s, "grafanaNamespace: default", "grafanaNamespace: \"\"", 1)
+			return strings.Replace(s, "kubeContextNamespace: default", "kubeContextNamespace: \"\"", 1)
 		}},
 	}
 	base := validYAML("", "")
@@ -169,7 +169,7 @@ func TestParseProfileJSON(t *testing.T) {
   "profileId":"json-profile",
   "clusterId":"json-cluster",
   "appId":"apoorva64-kubescape-app",
-  "grafanaNamespace":"default",
+  "kubeContextNamespace":"default",
   "connectionMode":"in-cluster",
   "kubescapeNamespace":"kubescape",
   "policyGeneration":"1",
@@ -263,5 +263,20 @@ func TestParseProfileJSONDetailedErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("ParseProfileJSON(%s) err=%v want containing %q", tc.raw, err, tc.want)
 		}
+	}
+}
+
+func TestLegacyGrafanaNamespaceAlias(t *testing.T) {
+	raw := strings.Replace(validYAML("", ""), "kubeContextNamespace: default", "grafanaNamespace: default", 1)
+	p, err := ParseProfileForTest([]byte(raw), "/tmp/profile.yaml")
+	if err != nil {
+		t.Fatalf("legacy alias rejected: %v", err)
+	}
+	if p.KubeContextNamespace != "default" || p.GrafanaNamespace != "" {
+		t.Fatalf("legacy alias not normalized: %+v", p)
+	}
+	conflict := strings.Replace(raw, "grafanaNamespace: default", "kubeContextNamespace: default\ngrafanaNamespace: other", 1)
+	if _, err := ParseProfileForTest([]byte(conflict), "/tmp/profile.yaml"); err == nil {
+		t.Fatal("conflicting namespace aliases accepted")
 	}
 }

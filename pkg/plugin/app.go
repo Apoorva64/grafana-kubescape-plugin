@@ -64,7 +64,7 @@ func logConfigLoaded(source string, p *policy.Profile) {
 		"source", source,
 		"profileId", p.ProfileID,
 		"clusterId", p.ClusterID,
-		"grafanaNamespace", p.GrafanaNamespace,
+		"kubeContextNamespace", p.KubeContextNamespace,
 		"connectionMode", p.ConnectionMode,
 		"evidenceMode", p.EvidenceMode,
 		"ceilingEntries", len(p.NamespaceCeiling),
@@ -295,7 +295,7 @@ func buildRuntime(profile *policy.Profile) (*runtime, error) {
 			"role", fields.Role,
 			"pluginId", fields.PluginID,
 			"contextNamespace", fields.ContextNamespace,
-			"expectedNamespace", fields.ExpectedNamespace,
+			"expectedKubeContextNamespace", fields.ExpectedKubeContextNamespace,
 			"expectedPluginId", fields.ExpectedPluginID,
 			"reason", fields.DenialReason,
 		)

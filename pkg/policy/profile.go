@@ -37,10 +37,12 @@ const (
 
 // Profile is the immutable operator-owned deployment profile.
 type Profile struct {
-	ProfileID          string            `yaml:"profileId" json:"profileId"`
-	ClusterID          string            `yaml:"clusterId" json:"clusterId"`
-	AppID              string            `yaml:"appId" json:"appId"`
-	GrafanaNamespace   string            `yaml:"grafanaNamespace" json:"grafanaNamespace"`
+	ProfileID            string `yaml:"profileId" json:"profileId"`
+	ClusterID            string `yaml:"clusterId" json:"clusterId"`
+	AppID                string `yaml:"appId" json:"appId"`
+	KubeContextNamespace string `yaml:"kubeContextNamespace" json:"kubeContextNamespace"`
+	// Deprecated: use KubeContextNamespace. Accepted as a migration alias.
+	GrafanaNamespace   string            `yaml:"grafanaNamespace,omitempty" json:"grafanaNamespace,omitempty"`
 	ConnectionMode     string            `yaml:"connectionMode" json:"connectionMode"`
 	KubescapeNamespace string            `yaml:"kubescapeNamespace" json:"kubescapeNamespace"`
 	DisplayName        string            `yaml:"displayName" json:"displayName"`
@@ -291,7 +293,22 @@ func ParseProfileForTest(raw []byte, sourcePath string) (*Profile, error) {
 	return &p, nil
 }
 
+func (p *Profile) normalizeNamespaceAlias() error {
+	if p == nil || p.GrafanaNamespace == "" {
+		return nil
+	}
+	if p.KubeContextNamespace != "" && p.KubeContextNamespace != p.GrafanaNamespace {
+		return errors.New("specify only kubeContextNamespace; grafanaNamespace is deprecated")
+	}
+	p.KubeContextNamespace = p.GrafanaNamespace
+	p.GrafanaNamespace = ""
+	return nil
+}
+
 func (p *Profile) Validate() error {
+	if err := p.normalizeNamespaceAlias(); err != nil {
+		return err
+	}
 	if !profileIDPattern.MatchString(p.ProfileID) || len(p.ProfileID) > 160 {
 		return errors.New("profileId is required and must be a stable identifier")
 	}
@@ -301,8 +318,8 @@ func (p *Profile) Validate() error {
 	if p.AppID != PluginID {
 		return errors.New("appId must match apoorva64-kubescape-app")
 	}
-	if !validNamespace(p.GrafanaNamespace) {
-		return errors.New("grafanaNamespace is required and must be an exact trusted namespace")
+	if !validNamespace(p.KubeContextNamespace) {
+		return errors.New("kubeContextNamespace is required and must be an exact trusted namespace")
 	}
 	if p.KubescapeNamespace == "" {
 		p.KubescapeNamespace = "kubescape"
@@ -594,22 +611,22 @@ func (p *Profile) NamespaceCeilingAllows(namespace string) bool {
 // ProfileFingerprint returns a stable digest of the deployment policy.
 func (p *Profile) ProfileFingerprint() string {
 	type fp struct {
-		ProfileID          string
-		ClusterID          string
-		GrafanaNamespace   string
-		KubescapeNamespace string
-		PolicyGeneration   string
-		Ceiling            []string
-		Bindings           []Binding
-		EvidenceMode       string
-		CatalogRevision    string `json:"-"`
+		ProfileID            string
+		ClusterID            string
+		KubeContextNamespace string
+		KubescapeNamespace   string
+		PolicyGeneration     string
+		Ceiling              []string
+		Bindings             []Binding
+		EvidenceMode         string
+		CatalogRevision      string `json:"-"`
 	}
 	ceiling := append([]string(nil), p.NamespaceCeiling...)
 	sort.Strings(ceiling)
 	bindings := append([]Binding(nil), p.Bindings...)
 	sort.Slice(bindings, func(i, j int) bool { return bindings[i].Role < bindings[j].Role })
 	b := fp{
-		ProfileID: p.ProfileID, ClusterID: p.ClusterID, GrafanaNamespace: p.GrafanaNamespace,
+		ProfileID: p.ProfileID, ClusterID: p.ClusterID, KubeContextNamespace: p.KubeContextNamespace,
 		KubescapeNamespace: p.KubescapeNamespace, PolicyGeneration: p.PolicyGeneration,
 		Ceiling: ceiling, Bindings: bindings, EvidenceMode: p.EvidenceMode,
 	}

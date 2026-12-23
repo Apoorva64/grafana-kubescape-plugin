@@ -67,12 +67,12 @@ type Identity struct {
 // AuditFields contains fixed, non-secret authorization diagnostics attached to
 // protected audit events. Raw query parameters and payloads are never included.
 type AuditFields struct {
-	Role              string
-	PluginID          string
-	ContextNamespace  string
-	ExpectedNamespace string
-	ExpectedPluginID  string
-	DenialReason      string
+	Role                         string
+	PluginID                     string
+	ContextNamespace             string
+	ExpectedKubeContextNamespace string
+	ExpectedPluginID             string
+	DenialReason                 string
 }
 
 // IdentityProvider extracts trusted request context supplied by the SDK HTTP
@@ -163,7 +163,7 @@ func (h *Handler) auditFieldsFor(ident Identity) AuditFields {
 		ExpectedPluginID: policy.PluginID,
 	}
 	if h.profile != nil {
-		fields.ExpectedNamespace = h.profile.GrafanaNamespace
+		fields.ExpectedKubeContextNamespace = h.profile.KubeContextNamespace
 	}
 	return fields
 }
@@ -425,7 +425,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusUnauthorized, "unauthenticated", "Authentication is required.", requestID, 0)
 		return
 	}
-	if h.profile == nil || ident.PluginID != policy.PluginID || ident.Namespace == "" || ident.Namespace != h.profile.GrafanaNamespace {
+	if h.profile == nil || ident.PluginID != policy.PluginID || ident.Namespace == "" || ident.Namespace != h.profile.KubeContextNamespace {
 		fields := h.auditFieldsFor(ident)
 		fields.DenialReason = "context_mismatch"
 		h.auditEvent("authz_denied", "context_mismatch", fields)
@@ -493,6 +493,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fields.Role = scope.Role
 			fields.DenialReason = "query_forbidden"
 			h.auditEvent("authz_denied", "query", fields)
+		}
+		if qerr.Status >= 500 {
+			fields := h.auditFieldsFor(ident)
+			fields.Role = scope.Role
+			fields.DenialReason = qerr.Code
+			h.auditEvent("query_error", qerr.Code, fields)
 		}
 		reason := qerr.Code
 		telemetry.SyncSafe(func() {
@@ -794,7 +800,7 @@ func (h *Handler) handleSyncPost(w http.ResponseWriter, r *http.Request, request
 	}
 	accepted, coalesced, retryAfter := h.sync.TriggerSync()
 	if !accepted {
-		h.auditEvent("sync", "rate_limited", AuditFields{Role: scope.Role, ExpectedNamespace: h.profile.GrafanaNamespace, ExpectedPluginID: policy.PluginID})
+		h.auditEvent("sync", "rate_limited", AuditFields{Role: scope.Role, ExpectedKubeContextNamespace: h.profile.KubeContextNamespace, ExpectedPluginID: policy.PluginID})
 		h.writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Retry later.", requestID, retryAfter)
 		return
 	}
@@ -805,7 +811,7 @@ func (h *Handler) handleSyncPost(w http.ResponseWriter, r *http.Request, request
 	if replica == "" && h.sync != nil {
 		replica = h.sync.ReplicaID()
 	}
-	h.auditEvent("sync", "accepted", AuditFields{Role: scope.Role, ExpectedNamespace: h.profile.GrafanaNamespace, ExpectedPluginID: policy.PluginID})
+	h.auditEvent("sync", "accepted", AuditFields{Role: scope.Role, ExpectedKubeContextNamespace: h.profile.KubeContextNamespace, ExpectedPluginID: policy.PluginID})
 	h.writeJSON(w, http.StatusAccepted, dto.SyncAccepted{
 		ReplicaID: replica, RequestID: requestID, Coalesced: coalesced, PollAfterSeconds: retryAfter,
 	}, requestID)

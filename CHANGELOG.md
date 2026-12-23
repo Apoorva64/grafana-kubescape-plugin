@@ -3,6 +3,9 @@
 ## 1.0.8 (2026-12-23)
 
 - Log the authenticated Grafana role, context/expected namespace and a fixed denial reason for blocked authorization requests.
+- Log 5xx query failures (`query_error`) with the query role and fixed error code.
+- Rename the profile field `grafanaNamespace` to `kubeContextNamespace`; the old key remains accepted as a migration alias.
+- Document how to view Grafana backend logs and diagnose 503 responses.
 
 ## 1.0.7 (2026-12-23)
 

@@ -10,7 +10,7 @@ apps:
         profileId: security-lab
         clusterId: lab-01
         appId: apoorva64-kubescape-app
-        grafanaNamespace: default
+        kubeContextNamespace: default
         connectionMode: in-cluster
         kubescapeNamespace: kubescape
         displayName: Kubernetes Cluster

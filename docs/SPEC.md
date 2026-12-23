@@ -198,7 +198,7 @@ A deployment-owned, read-only profile is bound to the provisioned Grafana namesp
 | Setting | Source | Default and validation |
 |---|---|---|
 | `profileId`, `clusterId` | Deployment | Required stable identifiers. Neither is derived from a tag, context nickname or cluster display name. |
-| `grafanaNamespace` | Deployment | Exact trusted Grafana context namespace. An empty value denies access. A legacy OrgID adapter needs an explicit compatibility test. |
+| `kubeContextNamespace` | Deployment | Exact trusted Grafana context namespace. An empty value denies access. A legacy OrgID adapter needs an explicit compatibility test. |
 | `connectionMode` | Deployment | `in-cluster` or `mounted-kubeconfig`. Explicit `dev-local` belongs only in an isolated development build. |
 | `kubescapeNamespace` | Deployment | Default `kubescape`. Used for report lookup, never as the target namespace of every record. |
 | `credentialProfile` | Deployment | Fixed mount and context under an allowed root. Never resolved from a query parameter or browser-supplied path. |
@@ -1156,7 +1156,7 @@ The following is an application configuration example for implementation, not a 
 ```yaml
 profileId: security-lab
 clusterId: lab-01
-grafanaNamespace: replace-with-verified-grafana-namespace
+kubeContextNamespace: replace-with-verified-grafana-namespace
 connectionMode: in-cluster
 kubescapeNamespace: kubescape
 policyGeneration: "1"

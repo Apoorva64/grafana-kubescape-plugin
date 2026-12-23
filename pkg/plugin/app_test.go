@@ -29,12 +29,12 @@ func TestParseAppSettings(t *testing.T) {
 	if err != nil || cfg.ClusterName != "Production" || cfg.Profile != nil {
 		t.Fatalf("valid cluster name: %+v %v", cfg, err)
 	}
-	nested := `{"clusterName":" Friendly ","profile":{"profileId":"json-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","grafanaNamespace":"default","connectionMode":"in-cluster","kubescapeNamespace":"kubescape","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}],"evidenceMode":"disabled"}}`
+	nested := `{"clusterName":" Friendly ","profile":{"profileId":"json-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","kubeContextNamespace":"default","connectionMode":"in-cluster","kubescapeNamespace":"kubescape","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}],"evidenceMode":"disabled"}}`
 	cfg, err = parseAppSettings(json.RawMessage(nested))
 	if err != nil || cfg.Profile == nil || cfg.Profile.ProfileID != "json-profile" || cfg.ClusterName != "Friendly" {
 		t.Fatalf("nested profile settings: %+v %v", cfg, err)
 	}
-	flat := `{"profileId":"flat-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","grafanaNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}`
+	flat := `{"profileId":"flat-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","kubeContextNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}`
 	cfg, err = parseAppSettings(json.RawMessage(flat))
 	if err != nil || cfg.Profile == nil || cfg.Profile.ProfileID != "flat-profile" {
 		t.Fatalf("flat profile settings: %+v %v", cfg, err)
@@ -128,7 +128,7 @@ users:
 	profileYAML := `profileId: live-test
 clusterId: cluster-live
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: mounted-kubeconfig
 kubescapeNamespace: kubescape
 policyGeneration: "1"
@@ -218,7 +218,7 @@ users:
 		"clusterName": "Friendly Cluster",
 		"profile": map[string]any{
 			"profileId": "json-live", "clusterId": "cluster-live", "appId": policy.PluginID,
-			"grafanaNamespace": "default", "connectionMode": "mounted-kubeconfig",
+			"kubeContextNamespace": "default", "connectionMode": "mounted-kubeconfig",
 			"kubescapeNamespace": "kubescape", "policyGeneration": "1",
 			"namespaceCeiling": []string{"shop"},
 			"bindings":         []map[string]any{{"role": "Admin", "namespaces": []string{"shop"}, "clusterScoped": true, "unrestricted": true, "operate": true}},
@@ -249,7 +249,7 @@ func TestInvalidProfileSettingsIncludeSafeReason(t *testing.T) {
 	}{
 		{`{"profile":{"profileId":"x"}}`, "clusterId"},
 		{`{"profile":{"profileId":"x","unknownField":true}}`, "unknown field unknownField"},
-		{`{"profile":{"profileId":"x","clusterId":"c","appId":"wrong","grafanaNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}}`, "appId must match"},
+		{`{"profile":{"profileId":"x","clusterId":"c","appId":"wrong","kubeContextNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}}`, "appId must match"},
 	}
 	for _, tc := range cases {
 		_, err := parseAppSettings(json.RawMessage(tc.raw))

@@ -45,7 +45,7 @@ func newAPIFixture(t *testing.T) *apiFixture {
 	yaml := `profileId: api-test
 clusterId: cluster-api
 appId: apoorva64-kubescape-app
-grafanaNamespace: default
+kubeContextNamespace: default
 connectionMode: in-cluster
 kubescapeNamespace: kubescape
 policyGeneration: "1"
@@ -462,7 +462,7 @@ func TestAuthorizationDenialAuditIncludesRoleAndReason(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("context mismatch status = %d", rec.Code)
 	}
-	if len(events) != 1 || events[0].outcome != "context_mismatch" || events[0].fields.Role != "Admin" || events[0].fields.ContextNamespace != "other" || events[0].fields.ExpectedNamespace != "default" {
+	if len(events) != 1 || events[0].outcome != "context_mismatch" || events[0].fields.Role != "Admin" || events[0].fields.ContextNamespace != "other" || events[0].fields.ExpectedKubeContextNamespace != "default" {
 		t.Fatalf("context denial audit = %+v", events)
 	}
 
