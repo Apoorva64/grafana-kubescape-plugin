@@ -27,6 +27,48 @@ Install the signed plugin in Grafana, then:
 2. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 3. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).
 
+### Install from ZIP
+
+Build a self-contained plugin ZIP from a checkout:
+
+```bash
+npm ci
+npm run build
+
+# Build the Go backend for the Grafana host platform (Linux/amd64 shown).
+GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
+cp dist/gpx_backend dist/gpx_backend_linux_amd64
+
+VERSION=$(node -p "require('./package.json').version")
+TMPDIR=$(mktemp -d)
+mkdir -p "$TMPDIR/apoorva64-kubescape-app"
+cp -a dist/. "$TMPDIR/apoorva64-kubescape-app/"
+(cd "$TMPDIR" && zip -qr "apoorva64-kubescape-app-${VERSION}.zip" apoorva64-kubescape-app)
+mv "$TMPDIR/apoorva64-kubescape-app-${VERSION}.zip" .
+rm -rf "$TMPDIR"
+```
+
+The archive contains a single top-level directory named `apoorva64-kubescape-app` with `plugin.json`, `module.js`, the frontend chunks/assets, `gpx_backend`, and `gpx_backend_linux_amd64` at the plugin root (never nested under `dist/`). If the Grafana host uses another OS/architecture, build and name the platform-suffixed backend binary for that target.
+
+Install on a standalone Grafana host:
+
+```bash
+PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
+sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
+sudo unzip -q apoorva64-kubescape-app-1.0.5.zip -d "${PLUGINS_DIR}"
+sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
+sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
+sudo systemctl restart grafana-server
+```
+
+For Grafana running in Docker or Kubernetes, extract the ZIP into the pod/container’s configured plugins directory (for example `/var/lib/grafana/plugins`) or mount an extracted plugin directory there, ensure the files are readable and the backend binary is executable, and restart Grafana.
+
+Notes:
+
+- Unsigned local builds require `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` on isolated development instances. Sign the package with `npm run sign` for shared/production deployment.
+- After restarting, verify **Administration → Plugins → Kubescape Security** is enabled and configure the profile in provisioning `jsonData.profile` (see `provisioning/plugins/apps.yaml`). Then check `/plugins/apoorva64-kubescape-app` or backend health.
+- The plugin directory name must match the plugin ID `apoorva64-kubescape-app`.
+
 The page routes are:
    - `/a/apoorva64-kubescape-app/overview` (default; vulnerability and compliance statistics)
    - `/a/apoorva64-kubescape-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)

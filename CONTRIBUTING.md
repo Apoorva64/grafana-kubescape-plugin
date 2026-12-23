@@ -93,7 +93,7 @@ Both generators are deterministic for identical input. Do not edit generated fil
 ## Local install
 
 1. Build both frontend and backend. The plugin directory must contain `plugin.json`, frontend assets (`module.js` etc.) and the `gpx_backend` executable.
-2. Copy/package `dist/` as Grafana plugin ID `apoorva64-kubescape-app`:
+2. Copy/package `dist/` as Grafana plugin ID `apoorva64-kubescape-app`, or build and install a ZIP archive as described in the README section **Install from ZIP**:
    - For self-hosted/unsigned development, set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` and use a development Grafana instance.
    - For distribution, sign the plugin through the supported Grafana signing process; do not use unsigned builds in shared production.
 3. Mount the deployment profile at the fixed operator path `/etc/apoorva64-kubescape-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
