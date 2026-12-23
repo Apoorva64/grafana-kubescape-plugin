@@ -59,7 +59,7 @@ function CveDetailPage() {
   const offset = pageState.key === pageKey ? pageState.offset : 0;
   const limit = pageState.key === pageKey ? pageState.limit : 50;
   const setOffset = (value: number) => setPageState({ key: pageKey, offset: Math.max(0, value), limit });
-  const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit });
+  const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit: value });
   const baseParams = {
     ...(scope.inventoryParams as FindingFilters),
     revision: scope.revision || undefined,

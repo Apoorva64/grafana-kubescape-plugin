@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -79,6 +79,65 @@ describe('Vulnerability detail pages', () => {
       'href',
       expect.stringContaining('/a/apoorva64-kubescape-app/vulnerabilities/images/img-1?namespace=shop')
     );
+  });
+
+  test('CVE detail rows per page updates the child table limit', async () => {
+    const advisory = makeAdvisory({ id: 'ADV-1', displayId: 'CVE-2024-0001' });
+    const mock = installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            data: {
+              ...advisory,
+              description: null,
+              references: [],
+              relatedIds: [],
+              epss: null,
+              exploitable: null,
+              previewTruncated: false,
+            },
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/images')) {
+        const limit = Number(url.searchParams.get('limit') || '50');
+        return {
+          data: { ...makeImagePage(), limit, total: 120, offset: Number(url.searchParams.get('offset') || '0') },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities/cves/ADV-1']}>
+        <Routes>
+          <Route path="/vulnerabilities/cves/:id" element={<CveDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Images' }));
+    await screen.findByRole('link', { name: /sha256:/i });
+
+    fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '25' } });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Rows per page')).toHaveValue('25');
+      const calls = mock.mock.calls.map(([options]) => {
+        const opts = options as { url: string };
+        return new URL(opts.url, 'http://localhost');
+      });
+      const imageCall = calls
+        .filter((url) => url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/images'))
+        .find((url) => url.searchParams.get('limit') === '25');
+      expect(imageCall).toBeDefined();
+      expect(imageCall?.searchParams.get('offset')).toBe('0');
+    });
   });
 
   test('Namespace detail opens a dedicated page with CVEs/workloads/images/diagnostics tabs', async () => {

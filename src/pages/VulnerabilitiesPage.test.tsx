@@ -229,6 +229,44 @@ describe('VulnerabilitiesPage', () => {
     expect(advisoryCalls).toBe(2);
   });
 
+  test('updates rows per page and resets to the first page', async () => {
+    const mock = installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/filters')) {
+        return { data: makeChoicePage([]) };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves')) {
+        return {
+          data: {
+            ...makeAdvisoryPage(makeMeta()),
+            limit: Number(url.searchParams.get('limit') || '50'),
+            total: 120,
+            offset: Number(url.searchParams.get('offset') || '0'),
+          },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    renderPage('/vulnerabilities?tab=advisories&offset=50');
+    expect(await screen.findByText('ADV-1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Rows per page')).toHaveValue('50'));
+
+    fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '25' } });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Rows per page')).toHaveValue('25');
+      const cveCalls = parsedCalls(mock)
+        .map((call) => call.url)
+        .filter((url) => url.pathname.endsWith('/v1/vulnerabilities/cves'));
+      const changed = cveCalls.find((url) => url.searchParams.get('limit') === '25');
+      expect(changed).toBeDefined();
+      expect(changed?.searchParams.get('offset')).toBe('0');
+    });
+  });
+
   test('shows diagnostics empty state and does not send finding-only filters', async () => {
     const mock = installFetchMock((_options, url) => {
       if (url.pathname.endsWith('/v1/filters')) {
