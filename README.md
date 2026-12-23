@@ -61,13 +61,38 @@ sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
 ```
 
-For Grafana running in Docker or Kubernetes, extract the ZIP into the pod/container’s configured plugins directory (for example `/var/lib/grafana/plugins`) or mount an extracted plugin directory there, ensure the files are readable and the backend binary is executable, and restart Grafana.
+For Grafana Docker images and Helm deployments, use Grafana’s built-in `GF_PLUGINS_PREINSTALL` instead of manually extracting the ZIP into a volume.
 
 Notes:
 
 - Unsigned local builds require `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` on isolated development instances. Sign the package with `npm run sign` for shared/production deployment.
 - After restarting, verify **Administration → Plugins → Kubescape Security** is enabled and configure the profile in provisioning `jsonData.profile` (see `provisioning/plugins/apps.yaml`). Then check `/plugins/apoorva64-kubescape-app` or backend health.
 - The plugin directory name must match the plugin ID `apoorva64-kubescape-app`.
+
+### Install from a GitHub Release in Docker
+
+Grafana Docker images support installing a custom plugin at startup with
+`GF_PLUGINS_PREINSTALL` using the format:
+
+```text
+<plugin ID>@<plugin version>@<plugin ZIP URL>
+```
+
+Example:
+
+```bash
+docker run -d --name grafana -p 3000:3000 \
+  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip" \
+  -e "GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app" \
+  -v grafana-data:/var/lib/grafana \
+  grafana/grafana:13.2.0
+```
+
+The plugin ZIP is downloaded and installed into `/var/lib/grafana/plugins`, so
+keep `/var/lib/grafana` persistent across container restarts. If your release is
+Grafana-signed, omit `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS`. For an
+air-gapped environment, host the ZIP on an internal HTTP server and replace the
+URL in `GF_PLUGINS_PREINSTALL`.
 
 ### Install from a GitHub Release with Helm
 
@@ -78,9 +103,11 @@ The release workflow publishes a versioned ZIP asset named
 https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
 ```
 
-The following example uses the Grafana community Helm chart to run Grafana in the
-`observability` namespace with an in-cluster read-only service account. Adjust
-the namespace, profile, and version for your deployment.
+The Grafana Helm chart maps `env` values to Grafana configuration, so the same
+`GF_PLUGINS_PREINSTALL` mechanism works without an init container. The following
+example runs Grafana in the `observability` namespace with an in-cluster
+read-only service account. Adjust the namespace, profile, and version for your
+deployment.
 
 1. Create the namespace and read-only RBAC:
 
@@ -107,39 +134,10 @@ serviceAccount:
   name: grafana-kubescape-reader
 
 env:
+  # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
+  GF_PLUGINS_PREINSTALL: "apoorva64-kubescape-app@1.0.6@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip"
   # Remove this line if you install a Grafana-signed release.
   GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: apoorva64-kubescape-app
-
-extraInitContainers:
-  - name: install-kubescape-plugin
-    image: alpine:3.20
-    command:
-      - sh
-      - -ec
-      - |
-        apk add --no-cache ca-certificates curl unzip
-        PLUGIN_VERSION="${PLUGIN_VERSION}"
-        ZIP="apoorva64-kubescape-app-${PLUGIN_VERSION}.zip"
-        URL="https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v${PLUGIN_VERSION}/${ZIP}"
-        curl -fsSL "$URL" -o "/tmp/${ZIP}"
-        rm -rf /var/lib/grafana/plugins/apoorva64-kubescape-app
-        unzip -q "/tmp/${ZIP}" -d /var/lib/grafana/plugins
-        chmod -R a+rX /var/lib/grafana/plugins/apoorva64-kubescape-app
-        chmod +x /var/lib/grafana/plugins/apoorva64-kubescape-app/gpx_backend*
-    env:
-      - name: PLUGIN_VERSION
-        value: "1.0.6"
-    volumeMounts:
-      - name: kubescape-plugin-dir
-        mountPath: /var/lib/grafana/plugins
-
-extraVolumes:
-  - name: kubescape-plugin-dir
-    emptyDir: {}
-
-extraVolumeMounts:
-  - name: kubescape-plugin-dir
-    mountPath: /var/lib/grafana/plugins
 
 extraConfigmapMounts:
   - name: kubescape-plugin-provisioning
@@ -160,21 +158,23 @@ helm upgrade --install grafana grafana/grafana \
   -f values-kubescape.yaml
 ```
 
-5. Verify the init container extracted the plugin and Grafana loaded it:
+5. Verify Grafana downloaded and installed the plugin:
 
 ```bash
-kubectl logs -n observability deploy/grafana -c install-kubescape-plugin
 kubectl logs -n observability deploy/grafana -c grafana | grep -i kubescape
+kubectl exec -n observability deploy/grafana -- ls /var/lib/grafana/plugins/apoorva64-kubescape-app
 ```
 
 Then open **Administration → Plugins → Kubescape Security** or the configured
-`/a/apoorva64-kubescape-app/overview` route. The emptyDir is recreated if the
-pod is rescheduled and the init container re-downloads the release ZIP. For
-air-gapped clusters, mirror the release ZIP in an internal HTTP server and change
-the `URL` in the init container.
+`/a/apoorva64-kubescape-app/overview` route.
 
 Notes:
 
+- `GF_PLUGINS_PREINSTALL` installs plugins in the background while Grafana
+  starts. If you need Grafana startup to block until the plugin is installed,
+  use `GF_PLUGINS_PREINSTALL_SYNC` with the same value instead.
+- The plugin ZIP is installed into `/var/lib/grafana/plugins`; ensure the
+  chart’s persistence/volume configuration keeps that directory persistent.
 - The current release workflow produces unsigned artifacts unless signing is
   enabled; use `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS` only for trusted
   self-hosted deployments or install a properly signed release.
