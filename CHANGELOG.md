@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8 (2026-12-23)
+
+- Log the authenticated Grafana role, context/expected namespace and a fixed denial reason for blocked authorization requests.
+
 ## 1.0.7 (2026-12-23)
 
 - Add detailed, secret-free configuration error logging for invalid profile settings and startup failures.
