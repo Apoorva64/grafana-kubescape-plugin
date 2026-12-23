@@ -73,7 +73,7 @@ func TestStorageRequestTracingAndPropagation(t *testing.T) {
 	}
 	attrs := map[string]string{}
 	for _, kv := range request.Attributes() {
-		attrs[string(kv.Key)] = kv.Value.Emit()
+		attrs[string(kv.Key)] = kv.Value.String()
 	}
 	if attrs["kubescape.source"] != "discovery" || attrs["http.request.method"] != http.MethodGet ||
 		attrs["http.response.status_code"] != "200" {
@@ -81,7 +81,7 @@ func TestStorageRequestTracingAndPropagation(t *testing.T) {
 	}
 	for _, span := range ended {
 		for _, kv := range span.Attributes() {
-			if strings.Contains(kv.Value.Emit(), server.URL) {
+			if strings.Contains(kv.Value.String(), server.URL) {
 				t.Fatalf("span %q leaked upstream URL in attribute %q", span.Name(), kv.Key)
 			}
 		}

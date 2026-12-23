@@ -93,7 +93,7 @@ func stringAttrs(span sdktrace.ReadOnlySpan) map[string]string {
 		return out
 	}
 	for _, kv := range span.Attributes() {
-		out[string(kv.Key)] = kv.Value.Emit()
+		out[string(kv.Key)] = kv.Value.String()
 	}
 	return out
 }

@@ -31,6 +31,7 @@ import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
 import { DataPagination } from '../components/common/Pagination';
 import { ScopeBar } from '../components/common/ScopeBar';
+import { getSelectStyles } from '../components/common/selectStyles';
 import { StatusBanner } from '../components/common/StatusBanner';
 import { getSeverityColor } from '../components/common/severity';
 import { VulnerabilityStatsCard } from '../components/vulnerabilities/VulnerabilityStatsCard';
@@ -1172,14 +1173,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     font-size: ${theme.typography.bodySmall.fontSize};
     color: ${theme.colors.text.secondary};
   `,
-  select: css`
-    background: ${theme.colors.background.primary};
-    color: ${theme.colors.text.primary};
-    border: 1px solid ${theme.colors.border.medium};
-    border-radius: ${theme.shape.radius.default};
-    padding: ${theme.spacing(0.5)};
-    font: inherit;
-  `,
+  select: getSelectStyles(theme),
 });
 
 export default VulnerabilitiesPage;

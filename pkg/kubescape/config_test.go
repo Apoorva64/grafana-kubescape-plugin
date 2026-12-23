@@ -178,7 +178,7 @@ func TestInClusterFallbackWithoutServiceEnv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fallback config: %v", err)
 	}
-	if cfg.Host != "https://kubernetes.default.svc:443" || cfg.BearerToken != "test-token" || cfg.BearerTokenFile != token || cfg.TLSClientConfig.CAFile != caPath {
+	if cfg.Host != "https://kubernetes.default.svc:443" || cfg.BearerToken != "test-token" || cfg.BearerTokenFile != token || cfg.CAFile != caPath {
 		t.Fatalf("fallback config = %+v", cfg)
 	}
 	if cfg.QPS != 0 || cfg.Burst != 0 {

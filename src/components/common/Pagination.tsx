@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Button, useStyles2 } from '@grafana/ui';
 import { PAGE_SIZE_OPTIONS } from '../../utils/urlState';
+import { getSelectStyles } from './selectStyles';
 
 type Props = {
   total: number;
@@ -112,14 +113,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: ${theme.spacing(0.5)};
     color: ${theme.colors.text.secondary};
   `,
-  select: css`
-    background: ${theme.colors.background.primary};
-    color: ${theme.colors.text.primary};
-    border: 1px solid ${theme.colors.border.medium};
-    border-radius: ${theme.shape.radius.default};
-    padding: ${theme.spacing(0.5)};
-    font: inherit;
-  `,
+  select: getSelectStyles(theme),
   filters: css`
     display: flex;
     align-items: center;

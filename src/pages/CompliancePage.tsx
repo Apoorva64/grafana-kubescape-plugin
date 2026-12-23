@@ -33,6 +33,7 @@ import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
 import { DataPagination } from '../components/common/Pagination';
 import { DebouncedSearch, ScopeBar } from '../components/common/ScopeBar';
+import { getSelectStyles } from '../components/common/selectStyles';
 import { SeverityBadge } from '../components/common/SeverityBadge';
 import { StatusBanner } from '../components/common/StatusBanner';
 import { SeveritySummary } from '../components/vulnerabilities/shared';
@@ -775,14 +776,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     font-size: ${theme.typography.bodySmall.fontSize};
     color: ${theme.colors.text.secondary};
   `,
-  select: css`
-    background: ${theme.colors.background.primary};
-    color: ${theme.colors.text.primary};
-    border: 1px solid ${theme.colors.border.medium};
-    border-radius: ${theme.shape.radius.default};
-    padding: ${theme.spacing(0.5)};
-    font: inherit;
-  `,
+  select: getSelectStyles(theme),
   link: css`
     color: ${theme.colors.primary.text};
     font-weight: ${theme.typography.fontWeightMedium};

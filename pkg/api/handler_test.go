@@ -522,7 +522,7 @@ func TestAPITracingSpans(t *testing.T) {
 	}
 	attrs := map[string]string{}
 	for _, kv := range requestSpan.Attributes() {
-		attrs[string(kv.Key)] = kv.Value.Emit()
+		attrs[string(kv.Key)] = kv.Value.String()
 	}
 	if attrs["http.request.method"] != http.MethodGet || attrs["kubescape.route"] != routeVulnSummary ||
 		attrs["kubescape.domain"] != "vulnerabilities" || attrs["kubescape.authz.result"] != "allowed" ||
@@ -531,7 +531,7 @@ func TestAPITracingSpans(t *testing.T) {
 	}
 	queryAttrs := map[string]string{}
 	for _, kv := range querySpan.Attributes() {
-		queryAttrs[string(kv.Key)] = kv.Value.Emit()
+		queryAttrs[string(kv.Key)] = kv.Value.String()
 	}
 	if queryAttrs["kubescape.route"] != routeVulnSummary || queryAttrs["kubescape.query.result"] != "ok" {
 		t.Fatalf("query span attrs = %+v", queryAttrs)
@@ -544,7 +544,7 @@ func TestAPITracingSpans(t *testing.T) {
 	}
 	for _, span := range ended {
 		for _, kv := range span.Attributes() {
-			if strings.Contains(kv.Value.Emit(), "shop") {
+			if strings.Contains(kv.Value.String(), "shop") {
 				t.Fatalf("span %q leaked raw namespace value in attribute %q", span.Name(), kv.Key)
 			}
 		}
