@@ -44,8 +44,9 @@ var (
 	_ backend.CheckHealthHandler    = (*App)(nil)
 )
 
-type appSettings struct {
-	ClusterName string `json:"clusterName"`
+type appSettingsConfig struct {
+	ClusterName string
+	Profile     *policy.Profile
 }
 
 type runtime struct {
@@ -74,25 +75,48 @@ type App struct {
 // NewApp validates deployment policy, constructs bounded transports and starts
 // background reconciliation without blocking on an initial inventory.
 func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemgmt.Instance, error) {
-	path := strings.TrimSpace(os.Getenv(profilePathEnv))
-	if path == "" {
-		path = defaultProfilePath
-	}
-	baseProfile, err := policy.LoadProfile(path)
-	if err != nil {
-		return nil, fmt.Errorf("configuration error: %w", err)
-	}
-	clusterName, err := parseAppSettings(settings.JSONData)
+	settingsConfig, err := parseAppSettings(settings.JSONData)
 	if err != nil {
 		return nil, err
 	}
+	explicitPath := strings.TrimSpace(os.Getenv(profilePathEnv))
+	path := explicitPath
+	if path == "" {
+		path = defaultProfilePath
+	}
+	var baseProfile *policy.Profile
+	fileBacked := false
+	switch {
+	case explicitPath != "":
+		// An explicitly configured deployment profile remains supported and
+		// takes precedence over plugin settings for backwards compatibility.
+		// If that optional path is absent, fall back to jsonData when present.
+		if _, statErr := os.Stat(explicitPath); statErr != nil && settingsConfig.Profile != nil {
+			baseProfile = settingsConfig.Profile
+		} else {
+			baseProfile, err = policy.LoadProfile(explicitPath)
+			if err != nil {
+				return nil, fmt.Errorf("configuration error: %w", err)
+			}
+			fileBacked = true
+		}
+	case settingsConfig.Profile != nil:
+		// Profile configuration moved to Grafana plugin jsonData.
+		baseProfile = settingsConfig.Profile
+	default:
+		baseProfile, err = policy.LoadProfile(path)
+		if err != nil {
+			return nil, fmt.Errorf("configuration error: %w", err)
+		}
+		fileBacked = true
+	}
 	profile := cloneProfile(baseProfile)
-	if clusterName != "" {
-		profile.DisplayName = clusterName
+	if settingsConfig.ClusterName != "" {
+		profile.DisplayName = settingsConfig.ClusterName
 	}
 	app := &App{
 		profilePath: path,
-		clusterName: clusterName,
+		clusterName: settingsConfig.ClusterName,
 		watchStop:   make(chan struct{}),
 		watchDone:   make(chan struct{}),
 	}
@@ -102,7 +126,11 @@ func NewApp(_ context.Context, settings backend.AppInstanceSettings) (instancemg
 	}
 	app.current.Store(rt)
 	rt.syncer.Start(context.Background())
-	go app.watchProfile()
+	if fileBacked {
+		go app.watchProfile()
+	} else {
+		close(app.watchDone)
+	}
 	return app, nil
 }
 
@@ -119,21 +147,8 @@ func cloneProfile(p *policy.Profile) *policy.Profile {
 	return &cp
 }
 
-func parseAppSettings(raw json.RawMessage) (string, error) {
-	if len(bytes.TrimSpace(raw)) == 0 {
-		return "", nil
-	}
-	var settings appSettings
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&settings); err != nil {
-		return "", errors.New("configuration error: unsupported app settings")
-	}
-	var extra any
-	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return "", errors.New("configuration error: unsupported app settings")
-	}
-	name := strings.TrimSpace(settings.ClusterName)
+func parseClusterName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
 	if name == "" {
 		return "", nil
 	}
@@ -145,6 +160,58 @@ func parseAppSettings(raw json.RawMessage) (string, error) {
 		return "", errors.New("configuration error: clusterName contains unsupported characters")
 	}
 	return sanitized, nil
+}
+
+func parseAppSettings(raw json.RawMessage) (appSettingsConfig, error) {
+	cfg := appSettingsConfig{}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return cfg, nil
+	}
+	var fields map[string]json.RawMessage
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	if err := dec.Decode(&fields); err != nil || fields == nil {
+		return cfg, errors.New("configuration error: unsupported app settings")
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return cfg, errors.New("configuration error: unsupported app settings")
+	}
+	if rawName, ok := fields["clusterName"]; ok {
+		var name string
+		if err := json.Unmarshal(rawName, &name); err != nil {
+			return cfg, errors.New("configuration error: unsupported app settings")
+		}
+		parsed, err := parseClusterName(name)
+		if err != nil {
+			return cfg, err
+		}
+		cfg.ClusterName = parsed
+		delete(fields, "clusterName")
+	}
+	if rawProfile, ok := fields["profile"]; ok {
+		if len(fields) != 1 {
+			return cfg, errors.New("configuration error: unsupported app settings")
+		}
+		profile, err := policy.ParseProfileJSON(rawProfile)
+		if err != nil {
+			return cfg, errors.New("configuration error: invalid profile configuration")
+		}
+		cfg.Profile = profile
+		return cfg, nil
+	}
+	if len(fields) > 0 {
+		flat, err := json.Marshal(fields)
+		if err != nil {
+			return cfg, errors.New("configuration error: unsupported app settings")
+		}
+		profile, err := policy.ParseProfileJSON(flat)
+		if err != nil {
+			return cfg, errors.New("configuration error: invalid profile configuration")
+		}
+		cfg.Profile = profile
+	}
+	return cfg, nil
 }
 
 func buildRuntime(profile *policy.Profile) (*runtime, error) {

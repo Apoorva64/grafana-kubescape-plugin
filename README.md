@@ -23,7 +23,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for repository layout, prerequisites, b
 
 Install the signed plugin in Grafana, then:
 
-1. Mount the deployment profile at the fixed operator path `/etc/apoorva64-kubescape-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
+1. Configure the deployment profile in Grafana plugin `jsonData.profile` (see `provisioning/plugins/apps.yaml` for the in-cluster service account example). A deployment-owned YAML profile mounted at `/etc/apoorva64-kubescape-app/profile.yaml` or specified explicitly with `KUBESCAPE_SECURITY_PROFILE` is still supported as a fallback override.
 2. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 3. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).
 
@@ -41,11 +41,11 @@ The page routes are:
    - `/a/apoorva64-kubescape-app/compliance/evaluations/{id}` (dedicated evaluation details with sanitized evidence records)
    - `/plugins/apoorva64-kubescape-app` (configuration)
 
-Configuration `jsonData` accepts only `{"clusterName":"..."}` (optional plain-text label up to 80 characters). Legacy connection fields, uploads, paths, executable credentials and unknown settings are rejected.
+Configuration `jsonData` accepts an optional plain-text `clusterName` (up to 80 characters) and a `profile` object validated with the same strict policy schema as `deploy/profile.example.yaml`. Profile fields may also be supplied directly alongside `clusterName`. Unknown settings, kubeconfig uploads, executable credential plugins and invalid policy values are rejected. Saving the Configuration page preserves existing profile settings.
 
 ## Deployment profile
 
-See [`deploy/profile.example.yaml`](deploy/profile.example.yaml) for a complete validated example. Unknown keys fail closed; invalid limits/bindings fail startup with a sanitized configuration error.
+Profiles can be stored in Grafana plugin `jsonData.profile` (recommended; see `provisioning/plugins/apps.yaml`) or in a deployment-owned file. [`deploy/profile.example.yaml`](deploy/profile.example.yaml) and [`deploy/profile.in-cluster.yaml`](deploy/profile.in-cluster.yaml) document complete validated examples. Unknown keys fail closed; invalid limits/bindings fail startup with a sanitized configuration error.
 
 | Field | Behavior |
 |---|---|

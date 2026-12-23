@@ -19,14 +19,25 @@ import (
 )
 
 func TestParseAppSettings(t *testing.T) {
-	if v, err := parseAppSettings(nil); err != nil || v != "" {
-		t.Fatalf("nil settings: %q %v", v, err)
+	if cfg, err := parseAppSettings(nil); err != nil || cfg.ClusterName != "" || cfg.Profile != nil {
+		t.Fatalf("nil settings: %+v %v", cfg, err)
 	}
-	if v, err := parseAppSettings(json.RawMessage(`{}`)); err != nil || v != "" {
-		t.Fatalf("empty settings: %q %v", v, err)
+	if cfg, err := parseAppSettings(json.RawMessage(`{}`)); err != nil || cfg.ClusterName != "" || cfg.Profile != nil {
+		t.Fatalf("empty settings: %+v %v", cfg, err)
 	}
-	if v, err := parseAppSettings(json.RawMessage(`{"clusterName":" Production "}`)); err != nil || v != "Production" {
-		t.Fatalf("valid cluster name: %q %v", v, err)
+	cfg, err := parseAppSettings(json.RawMessage(`{"clusterName":" Production "}`))
+	if err != nil || cfg.ClusterName != "Production" || cfg.Profile != nil {
+		t.Fatalf("valid cluster name: %+v %v", cfg, err)
+	}
+	nested := `{"clusterName":" Friendly ","profile":{"profileId":"json-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","grafanaNamespace":"default","connectionMode":"in-cluster","kubescapeNamespace":"kubescape","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}],"evidenceMode":"disabled"}}`
+	cfg, err = parseAppSettings(json.RawMessage(nested))
+	if err != nil || cfg.Profile == nil || cfg.Profile.ProfileID != "json-profile" || cfg.ClusterName != "Friendly" {
+		t.Fatalf("nested profile settings: %+v %v", cfg, err)
+	}
+	flat := `{"profileId":"flat-profile","clusterId":"json-cluster","appId":"apoorva64-kubescape-app","grafanaNamespace":"default","connectionMode":"in-cluster","policyGeneration":"1","namespaceCeiling":["default"],"bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]}`
+	cfg, err = parseAppSettings(json.RawMessage(flat))
+	if err != nil || cfg.Profile == nil || cfg.Profile.ProfileID != "flat-profile" {
+		t.Fatalf("flat profile settings: %+v %v", cfg, err)
 	}
 	bad := []string{
 		`{"apiUrl":"https://evil"}`,
@@ -34,6 +45,8 @@ func TestParseAppSettings(t *testing.T) {
 		`{"clusterName":"bad\u0000name"}`,
 		`{"clusterName":"ok"} {"extra":true}`,
 		`not-json`,
+		`{"profile":{"profileId":"x"}}`,
+		`{"profile":{"profileId":"x","unknownField":true}}`,
 	}
 	for _, raw := range bad {
 		if _, err := parseAppSettings(json.RawMessage(raw)); err == nil {
@@ -165,4 +178,66 @@ sync:
 		t.Fatalf("disposed app health = %+v", health2)
 	}
 	_ = before
+}
+
+func TestNewAppUsesProfileFromJSONData(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/apis/spdx.softwarecomposition.kubescape.io/v1beta1" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"kind": "APIResourceList", "apiVersion": "v1", "resources": []any{}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "List", "items": []any{}})
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	ca := base64.StdEncoding.EncodeToString(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
+	kube := filepath.Join(dir, "config")
+	kubeYAML := `apiVersion: v1
+kind: Config
+clusters:
+  - name: test
+    cluster:
+      server: ` + server.URL + `
+      certificate-authority-data: ` + ca + `
+contexts:
+  - name: test
+    context:
+      cluster: test
+      user: test
+current-context: test
+users:
+  - name: test
+    user:
+      token: test-token
+`
+	if err := os.WriteFile(kube, []byte(kubeYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := json.Marshal(map[string]any{
+		"clusterName": "Friendly Cluster",
+		"profile": map[string]any{
+			"profileId": "json-live", "clusterId": "cluster-live", "appId": policy.PluginID,
+			"grafanaNamespace": "default", "connectionMode": "mounted-kubeconfig",
+			"kubescapeNamespace": "kubescape", "policyGeneration": "1",
+			"namespaceCeiling": []string{"shop"},
+			"bindings":         []map[string]any{{"role": "Admin", "namespaces": []string{"shop"}, "clusterScoped": true, "unrestricted": true, "operate": true}},
+			"credential":       map[string]string{"kubeconfigPath": kube, "context": "test", "allowedRoot": dir},
+			"evidenceMode":     "disabled",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(profilePathEnv, "")
+	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: settings})
+	if err != nil {
+		t.Fatalf("NewApp from jsonData: %v", err)
+	}
+	app := inst.(*App)
+	rt := app.current.Load()
+	if rt == nil || rt.profile.ProfileID != "json-live" || rt.profile.DisplayName != "Friendly Cluster" {
+		t.Fatalf("jsonData profile not applied: %+v", rt)
+	}
+	app.Dispose()
 }

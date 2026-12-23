@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -204,6 +205,30 @@ func sanitizedYAMLError(err error) error {
 		msg = msg[:200]
 	}
 	return errors.New(msg)
+}
+
+// ParseProfileJSON decodes and validates a profile from Grafana plugin
+// jsonData. It applies the same strict defaults, unknown-field rejection,
+// policy validation and credential rules as a deployment-owned file.
+func ParseProfileJSON(raw []byte) (*Profile, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, errors.New("profile settings are required")
+	}
+	p := defaultProfile()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return nil, errors.New("invalid profile settings")
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return nil, errors.New("invalid profile settings")
+	}
+	p.SourcePath = "jsonData"
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	return &p, nil
 }
 
 // ParseProfileForTest decodes and validates from bytes; used by tests.

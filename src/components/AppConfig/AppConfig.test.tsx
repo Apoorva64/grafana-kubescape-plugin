@@ -54,7 +54,7 @@ describe('Components/AppConfig', () => {
     expect(screen.queryByLabelText(/api key/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/api url/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/profile and credentials are read-only/i)).toBeInTheDocument();
+    expect(screen.getByText(/profile configuration is stored in grafana jsonData/i)).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText(/operator status is not available for this account/i)).toBeInTheDocument();
@@ -89,6 +89,50 @@ describe('Components/AppConfig', () => {
         enabled: true,
         pinned: false,
         jsonData: { clusterName: 'production-cluster' },
+      });
+    });
+    consoleError.mockRestore();
+  });
+
+  test('preserves existing jsonData profile configuration when saving the display name', async () => {
+    props.plugin.meta.jsonData = {
+      clusterName: 'Old Cluster',
+      profile: {
+        profileId: 'security-lab',
+        connectionMode: 'in-cluster',
+        evidenceMode: 'disabled',
+      },
+    };
+    const fetchMock = installFetchMock((options, url) => {
+      if (url.pathname.endsWith('/status')) {
+        return apiErrorReply(403, 'forbidden', 'operator only');
+      }
+      if (options.method === 'POST' && url.pathname.endsWith('/settings')) {
+        return { data: {} };
+      }
+      return { data: {} };
+    });
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    render(<AppConfig {...props} />);
+    await waitFor(() => expect(screen.getByText(/operator status is not available/i)).toBeInTheDocument());
+
+    fireEvent.change(screen.getByTestId(testIds.appConfig.clusterName), { target: { value: 'New Cluster' } });
+    fireEvent.click(screen.getByRole('button', { name: /save settings/i }));
+
+    await waitFor(() => {
+      const postCall = fetchMock.mock.calls.find(([options]) => (options as { method?: string }).method === 'POST');
+      expect((postCall?.[0] as { data?: unknown }).data).toEqual({
+        enabled: true,
+        pinned: false,
+        jsonData: {
+          clusterName: 'New Cluster',
+          profile: {
+            profileId: 'security-lab',
+            connectionMode: 'in-cluster',
+            evidenceMode: 'disabled',
+          },
+        },
       });
     });
     consoleError.mockRestore();

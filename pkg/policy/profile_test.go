@@ -163,3 +163,34 @@ func TestDevLocalBuildTagParity(t *testing.T) {
 		t.Fatal("dev-local must be disabled without the devlocal build tag")
 	}
 }
+
+func TestParseProfileJSON(t *testing.T) {
+	raw := []byte(`{
+  "profileId":"json-profile",
+  "clusterId":"json-cluster",
+  "appId":"apoorva64-kubescape-app",
+  "grafanaNamespace":"default",
+  "connectionMode":"in-cluster",
+  "kubescapeNamespace":"kubescape",
+  "policyGeneration":"1",
+  "namespaceCeiling":["default","shop"],
+  "bindings":[{"role":"Admin","namespaces":["default","shop"],"clusterScoped":true,"unrestricted":true,"operate":true}],
+  "evidenceMode":"disabled"
+}`)
+	p, err := ParseProfileJSON(raw)
+	if err != nil {
+		t.Fatalf("valid json profile rejected: %v", err)
+	}
+	if p.ProfileID != "json-profile" || p.EvidenceMode != EvidenceModeDisabled || p.Limits.GETWorkers != DefaultLimitsConfig().GETWorkers {
+		t.Fatalf("json profile = %+v", p)
+	}
+	if _, err := ParseProfileJSON([]byte(`{"profileId":"x","unknownField":true}`)); err == nil {
+		t.Fatal("unknown json profile field accepted")
+	}
+	if _, err := ParseProfileJSON([]byte(`{"profileId":"x"}`)); err == nil {
+		t.Fatal("incomplete json profile accepted")
+	}
+	if _, err := ParseProfileJSON([]byte(`{"profileId":"x"} extra`)); err == nil {
+		t.Fatal("trailing json profile data accepted")
+	}
+}

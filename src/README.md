@@ -6,7 +6,7 @@ Read-only Grafana app plugin for Kubescape Storage vulnerability and compliance 
 
 - Grafana 13.2.0 or newer with app backend support.
 - Kubescape Storage `spdx.softwarecomposition.kubescape.io/v1beta1` with generated scan records.
-- A deployment-owned profile mounted at `/etc/apoorva64-kubescape-app/profile.yaml` and a read-only Kubernetes identity.
+- A validated deployment profile in Grafana plugin `jsonData.profile` (or the optional `/etc/apoorva64-kubescape-app/profile.yaml` fallback) and a read-only Kubernetes identity.
 
 ## Features
 
@@ -17,8 +17,8 @@ Read-only Grafana app plugin for Kubescape Storage vulnerability and compliance 
 ## Configure
 
 1. Enable the app in the trusted Grafana organization.
-2. Mount the deployment profile and read-only Kubernetes credential as described in the project documentation.
-3. Optionally set a plain-text cluster display name on the plugin configuration page. No credentials or Kubernetes paths are accepted in Grafana settings.
+2. Provision the profile and read-only Kubernetes identity as described in the project documentation. `provisioning/plugins/apps.yaml` includes an in-cluster service account example.
+3. Optionally set a plain-text cluster display name on the plugin configuration page. Saving that page preserves the existing profile settings in `jsonData`; kubeconfig content and credential uploads are not accepted.
 
 See the [project documentation and deployment profile example](https://github.com/Apoorva64/grafana-kubescape-plugin#readme) for profile fields, RBAC, scoring definitions, limits and operations guidance.
 

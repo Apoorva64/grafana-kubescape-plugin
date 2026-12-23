@@ -5,4 +5,64 @@ apps:
     org_id: 1
     org_name: 'Default'
     disabled: false
-    jsonData: {}
+    jsonData:
+      profile:
+        profileId: security-lab
+        clusterId: lab-01
+        appId: apoorva64-kubescape-app
+        grafanaNamespace: observability
+        connectionMode: in-cluster
+        kubescapeNamespace: kubescape
+        displayName: Kubernetes Cluster
+        policyGeneration: "1"
+        namespaceCeiling:
+          - observability
+          - default
+          - shop
+          - payments
+          - kubescape
+        bindings:
+          - role: Admin
+            namespaces:
+              - observability
+              - default
+              - shop
+              - payments
+              - kubescape
+            clusterScoped: true
+            unrestricted: true
+            operate: true
+        evidenceMode: disabled
+        sync:
+          vmsIntervalSeconds: 60
+          vmIntervalSeconds: 120
+          wcssIntervalSeconds: 120
+          wcsIntervalSeconds: 120
+          discoveryIntervalSeconds: 900
+          revalidationSeconds: 900
+          staleServeSeconds: 1800
+          oldScanSeconds: 86400
+          initialPassBudgetSeconds: 600
+          regularPassBudgetSeconds: 180
+          enrichmentSliceSeconds: 30
+          syncCooldownSeconds: 60
+        limits:
+          requestsPerSecond: 10
+          burst: 20
+          getWorkers: 4
+          heavyGetWorkers: 2
+          enrichmentWorkers: 1
+          listPageSize: 200
+          maxObjectsPerSource: 20000
+          maxListPageBytes: 16777216
+          maxObjectBytes: 33554432
+          maxConcurrentDecodeBytes: 67108864
+          healthTimeoutSeconds: 5
+          listTimeoutSeconds: 15
+          getTimeoutSeconds: 30
+          queryTimeoutSeconds: 5
+          maxResponseBytes: 2097152
+          maxRequestTargetBytes: 8192
+          maxSyncBodyBytes: 1024
+          queryConcurrency: 16
+          queryWaiters: 32

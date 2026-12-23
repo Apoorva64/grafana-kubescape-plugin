@@ -11,6 +11,8 @@ import { testIds } from '../testIds';
 
 export type AppPluginSettings = {
   clusterName?: string;
+  profile?: Record<string, unknown>;
+  [key: string]: unknown;
 };
 
 export interface AppConfigProps extends PluginConfigPageProps<AppPluginMeta<AppPluginSettings>> {}
@@ -44,7 +46,7 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
         const apiError = error instanceof ApiError ? error : null;
         if (apiError && (apiError.status === 403 || apiError.code === 'forbidden')) {
           setStatusMessage(
-            'Operator status is not available for this account. The read-only profile remains deployment-owned.'
+            'Operator status is not available for this account. The read-only profile remains configured by the deployment operator.'
           );
         } else {
           setStatusMessage(
@@ -79,6 +81,7 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
       enabled,
       pinned,
       jsonData: {
+        ...(jsonData || {}),
         clusterName: trimmedName,
       },
     });
@@ -126,11 +129,11 @@ const AppConfig = ({ plugin }: AppConfigProps) => {
         </FieldSet>
       </form>
 
-      <FieldSet label="Read-only deployment profile">
-        <Alert severity="info" title="Profile and credentials are read-only">
-          Connection profile, credentials, Kubernetes access, namespace ceilings and permissions are owned by the
-          deployment operator and are read-only in Grafana. This page only saves the plain-text cluster display name. No
-          API key, password, kubeconfig upload or credential field is accepted here.
+      <FieldSet label="Profile configuration">
+        <Alert severity="info" title="Profile configuration is stored in Grafana jsonData">
+          Connection mode, Kubernetes access, namespace ceilings, bindings, sync and limits are read from the app&apos;s
+          jsonData profile. This page updates only the plain-text cluster display name and preserves all existing
+          profile settings. No API key, password, kubeconfig upload or credential field is accepted here.
         </Alert>
 
         {statusLoading ? (
