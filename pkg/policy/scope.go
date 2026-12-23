@@ -60,12 +60,24 @@ func (s *Scope) TargetAllowed(namespace string, clusterScoped bool) bool {
 	return s.namespaceSet[namespace]
 }
 
+// ScopeDenialReason returns a fixed, safe reason code for a denied scope
+// resolution. It is used only for protected audit diagnostics.
+func (p *Profile) ScopeDenialReason(role string, requested []string, needsOperate bool) string {
+	_, reason, _ := p.resolveScope(role, requested, needsOperate)
+	return reason
+}
+
 // ResolveScope computes effectiveNamespaces = ceiling ∩ granted ∩ requested.
 // An empty requested set uses the full authorized set. Any requested namespace
 // outside the effective grant fails generically.
 func (p *Profile) ResolveScope(role string, requested []string, needsOperate bool) (*Scope, error) {
+	scope, _, err := p.resolveScope(role, requested, needsOperate)
+	return scope, err
+}
+
+func (p *Profile) resolveScope(role string, requested []string, needsOperate bool) (*Scope, string, error) {
 	if role == "" {
-		return nil, ErrForbidden
+		return nil, "missing_role", ErrForbidden
 	}
 	var binding *Binding
 	for i := range p.Bindings {
@@ -75,10 +87,10 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 		}
 	}
 	if binding == nil {
-		return nil, ErrForbidden
+		return nil, "role_not_bound", ErrForbidden
 	}
 	if needsOperate && !binding.Operate {
-		return nil, ErrForbidden
+		return nil, "operate_not_granted", ErrForbidden
 	}
 	ceiling := map[string]bool{}
 	for _, ns := range p.NamespaceCeiling {
@@ -109,7 +121,7 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 		}
 	}
 	if !bindingAll && len(granted) == 0 {
-		return nil, ErrForbidden
+		return nil, "no_granted_namespaces", ErrForbidden
 	}
 	effective := map[string]bool{}
 	allNamespaces := false
@@ -124,10 +136,10 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 	} else {
 		for _, ns := range requested {
 			if !p.NamespaceCeilingAllows(ns) {
-				return nil, ErrForbidden
+				return nil, "requested_namespace_outside_ceiling", ErrForbidden
 			}
 			if !bindingAll && !granted[ns] {
-				return nil, ErrForbidden
+				return nil, "requested_namespace_not_granted", ErrForbidden
 			}
 			effective[ns] = true
 		}
@@ -149,5 +161,5 @@ func (p *Profile) ResolveScope(role string, requested []string, needsOperate boo
 		Operate:          binding.Operate,
 		Unrestricted:     binding.Unrestricted,
 		RequestedLimited: len(requested) > 0,
-	}, nil
+	}, "", nil
 }

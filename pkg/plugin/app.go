@@ -288,8 +288,17 @@ func buildRuntime(profile *policy.Profile) (*runtime, error) {
 	}
 	engine := query.New(profile, mgr)
 	handler := api.NewHandler(profile, engine, mgr, sync, identityFromContext)
-	handler.SetAudit(func(event, outcome string) {
-		log.DefaultLogger.Info("apoorva64-kubescape-app audit", "event", event, "outcome", outcome)
+	handler.SetAudit(func(event, outcome string, fields api.AuditFields) {
+		log.DefaultLogger.Info("apoorva64-kubescape-app audit",
+			"event", event,
+			"outcome", outcome,
+			"role", fields.Role,
+			"pluginId", fields.PluginID,
+			"contextNamespace", fields.ContextNamespace,
+			"expectedNamespace", fields.ExpectedNamespace,
+			"expectedPluginId", fields.ExpectedPluginID,
+			"reason", fields.DenialReason,
+		)
 	})
 	mux := httpNewServeMux(handler)
 	return &runtime{

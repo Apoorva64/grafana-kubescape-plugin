@@ -64,6 +64,17 @@ type Identity struct {
 	IsGrafanaAdmin bool
 }
 
+// AuditFields contains fixed, non-secret authorization diagnostics attached to
+// protected audit events. Raw query parameters and payloads are never included.
+type AuditFields struct {
+	Role              string
+	PluginID          string
+	ContextNamespace  string
+	ExpectedNamespace string
+	ExpectedPluginID  string
+	DenialReason      string
+}
+
 // IdentityProvider extracts trusted request context supplied by the SDK HTTP
 // adapter. It never reads headers or query parameters for identity.
 type IdentityProvider func(context.Context) Identity
@@ -81,7 +92,7 @@ type Handler struct {
 	store    *store.Manager
 	sync     SyncController
 	identity IdentityProvider
-	audit    func(event, outcome string)
+	audit    func(event, outcome string, fields AuditFields)
 
 	querySem     chan struct{}
 	waitMu       sync.Mutex
@@ -131,17 +142,30 @@ func NewHandler(profile *policy.Profile, engine *query.Engine, mgr *store.Manage
 	return h
 }
 
-// SetAudit sets a protected audit callback. It receives fixed event names and
-// outcomes only, never raw parameters or payloads.
-func (h *Handler) SetAudit(fn func(event, outcome string)) { h.audit = fn }
+// SetAudit sets a protected audit callback. It receives fixed event names,
+// outcomes and safe identity diagnostics, never raw parameters or payloads.
+func (h *Handler) SetAudit(fn func(event, outcome string, fields AuditFields)) { h.audit = fn }
 
-func (h *Handler) auditEvent(event, outcome string) {
+func (h *Handler) auditEvent(event, outcome string, fields AuditFields) {
 	if event == "authz_denied" {
 		telemetry.SyncSafe(func() { telemetry.IncAuthzDenied("api", outcome) })
 	}
 	if h.audit != nil {
-		h.audit(event, outcome)
+		h.audit(event, outcome, fields)
 	}
+}
+
+func (h *Handler) auditFieldsFor(ident Identity) AuditFields {
+	fields := AuditFields{
+		Role:             ident.UserRole,
+		PluginID:         ident.PluginID,
+		ContextNamespace: ident.Namespace,
+		ExpectedPluginID: policy.PluginID,
+	}
+	if h.profile != nil {
+		fields.ExpectedNamespace = h.profile.GrafanaNamespace
+	}
+	return fields
 }
 
 type countingResponseWriter struct {
@@ -395,12 +419,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ident = h.identity(r.Context())
 	}
 	if !ident.HasUser {
-		h.auditEvent("authz_denied", "unauthenticated")
+		fields := h.auditFieldsFor(ident)
+		fields.DenialReason = "unauthenticated"
+		h.auditEvent("authz_denied", "unauthenticated", fields)
 		h.writeError(w, http.StatusUnauthorized, "unauthenticated", "Authentication is required.", requestID, 0)
 		return
 	}
 	if h.profile == nil || ident.PluginID != policy.PluginID || ident.Namespace == "" || ident.Namespace != h.profile.GrafanaNamespace {
-		h.auditEvent("authz_denied", "context_mismatch")
+		fields := h.auditFieldsFor(ident)
+		fields.DenialReason = "context_mismatch"
+		h.auditEvent("authz_denied", "context_mismatch", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
 	}
@@ -420,12 +448,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, serr := h.profile.ResolveScope(ident.UserRole, p.Namespaces, rt.operate)
 	if serr != nil {
-		h.auditEvent("authz_denied", "scope")
+		fields := h.auditFieldsFor(ident)
+		fields.DenialReason = h.profile.ScopeDenialReason(ident.UserRole, p.Namespaces, rt.operate)
+		h.auditEvent("authz_denied", "scope", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
 	}
 	if rt.operate && (!scope.Operate || !scope.Unrestricted) {
-		h.auditEvent("authz_denied", "operate")
+		fields := h.auditFieldsFor(ident)
+		fields.Role = scope.Role
+		fields.DenialReason = "operate_or_unrestricted_not_granted"
+		h.auditEvent("authz_denied", "operate", fields)
 		h.writeError(w, http.StatusForbidden, "forbidden", "You do not have access to this resource.", requestID, 0)
 		return
 	}
@@ -456,7 +489,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	resp, qerr := h.dispatch(rt.key, scope, p, pathID)
 	if qerr != nil {
 		if qerr.Code == "forbidden" {
-			h.auditEvent("authz_denied", "query")
+			fields := h.auditFieldsFor(ident)
+			fields.Role = scope.Role
+			fields.DenialReason = "query_forbidden"
+			h.auditEvent("authz_denied", "query", fields)
 		}
 		reason := qerr.Code
 		telemetry.SyncSafe(func() {
@@ -758,7 +794,7 @@ func (h *Handler) handleSyncPost(w http.ResponseWriter, r *http.Request, request
 	}
 	accepted, coalesced, retryAfter := h.sync.TriggerSync()
 	if !accepted {
-		h.auditEvent("sync", "rate_limited")
+		h.auditEvent("sync", "rate_limited", AuditFields{Role: scope.Role, ExpectedNamespace: h.profile.GrafanaNamespace, ExpectedPluginID: policy.PluginID})
 		h.writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Retry later.", requestID, retryAfter)
 		return
 	}
@@ -769,7 +805,7 @@ func (h *Handler) handleSyncPost(w http.ResponseWriter, r *http.Request, request
 	if replica == "" && h.sync != nil {
 		replica = h.sync.ReplicaID()
 	}
-	h.auditEvent("sync", "accepted")
+	h.auditEvent("sync", "accepted", AuditFields{Role: scope.Role, ExpectedNamespace: h.profile.GrafanaNamespace, ExpectedPluginID: policy.PluginID})
 	h.writeJSON(w, http.StatusAccepted, dto.SyncAccepted{
 		ReplicaID: replica, RequestID: requestID, Coalesced: coalesced, PollAfterSeconds: retryAfter,
 	}, requestID)

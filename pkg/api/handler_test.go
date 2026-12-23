@@ -433,3 +433,47 @@ func TestAPIEvidenceSanitizationT28(t *testing.T) {
 }
 
 var _ = bytes.MinRead
+
+func TestAuthorizationDenialAuditIncludesRoleAndReason(t *testing.T) {
+	f := newAPIFixture(t)
+	type captured struct {
+		event, outcome string
+		fields         AuditFields
+	}
+	var events []captured
+	f.h.SetAudit(func(event, outcome string, fields AuditFields) {
+		events = append(events, captured{event: event, outcome: outcome, fields: fields})
+	})
+
+	// Role not present in bindings.
+	f.ident = Identity{Namespace: "default", PluginID: policy.PluginID, UserLogin: "super", UserRole: "GrafanaAdmin", HasUser: true}
+	rec := f.do(t, http.MethodGet, "/v1/vulnerabilities/summary", "")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("unbound role status = %d", rec.Code)
+	}
+	if len(events) != 1 || events[0].outcome != "scope" || events[0].fields.Role != "GrafanaAdmin" || events[0].fields.DenialReason != "role_not_bound" {
+		t.Fatalf("scope denial audit = %+v", events)
+	}
+
+	// Context mismatch must still identify the caller role and namespaces.
+	events = nil
+	f.ident = Identity{Namespace: "other", PluginID: policy.PluginID, UserLogin: "admin", UserRole: "Admin", HasUser: true}
+	rec = f.do(t, http.MethodGet, "/v1/vulnerabilities/summary", "")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("context mismatch status = %d", rec.Code)
+	}
+	if len(events) != 1 || events[0].outcome != "context_mismatch" || events[0].fields.Role != "Admin" || events[0].fields.ContextNamespace != "other" || events[0].fields.ExpectedNamespace != "default" {
+		t.Fatalf("context denial audit = %+v", events)
+	}
+
+	// Missing namespace grant includes safe fixed reason.
+	events = nil
+	f.ident = f.viewer
+	rec = f.do(t, http.MethodGet, "/v1/vulnerabilities/summary?namespace=edge", "")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer namespace status = %d", rec.Code)
+	}
+	if len(events) != 1 || events[0].fields.Role != "Viewer" || events[0].fields.DenialReason != "requested_namespace_not_granted" {
+		t.Fatalf("namespace denial audit = %+v", events)
+	}
+}
