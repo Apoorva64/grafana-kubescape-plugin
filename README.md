@@ -108,17 +108,17 @@ including custom ZIP URLs. The following example runs Grafana in the
 `observability` namespace with an in-cluster read-only service account. Adjust
 the namespace, profile, and version for your deployment.
 
-1. Create the namespace and grant read-only Storage permissions to the
-ServiceAccount that the Helm chart will create (`grafana-kubescape-reader`):
+1. Create the namespace:
 
 ```bash
 kubectl create namespace observability
-kubectl apply -f deploy/rbac-helm.yaml
 ```
 
-`deploy/rbac-helm.yaml` contains the ClusterRole and ClusterRoleBinding, but no
-ServiceAccount resource; Helm creates the ServiceAccount and Kubernetes mounts
-its token. For non-Helm deployments, use `deploy/rbac.yaml` instead.
+The Helm chart creates the ServiceAccount and RBAC binding in the release
+namespace. Grant Storage permissions through the chart's
+`rbac.extraClusterRoleRules` value included in step 3. This avoids a separate
+ClusterRoleBinding with a hardcoded ServiceAccount namespace. For non-Helm
+deployments, use `deploy/rbac.yaml` instead.
 
 2. Provision the plugin profile from `provisioning/plugins/apps.yaml` (edit
 `kubeContextNamespace`, `namespaceCeiling`, and bindings first if your Grafana
@@ -141,8 +141,25 @@ Change it only if your Grafana reports a different plugin context namespace.)
 ```yaml
 serviceAccount:
   create: true
+  # Optional; defaults to the Helm release fullname. The chart RBAC binding
+  # automatically targets this chart-managed ServiceAccount.
   name: grafana-kubescape-reader
 automountServiceAccountToken: true
+
+rbac:
+  create: true
+  extraClusterRoleRules:
+    - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+      resources:
+        - vulnerabilitymanifestsummaries
+        - vulnerabilitymanifests
+        - workloadconfigurationscansummaries
+      verbs: ["get", "list"]
+    # Only needed when evidenceMode is sanitized; remove for evidenceMode: disabled.
+    # - apiGroups: ["spdx.softwarecomposition.kubescape.io"]
+    #   resources:
+    #     - workloadconfigurationscans
+    #   verbs: ["get", "list"]
 
 plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
@@ -196,10 +213,14 @@ Notes:
 - In-cluster mode needs no kubeconfig. For mounted-kubeconfig mode, add a Secret
   volume and set `connectionMode: mounted-kubeconfig` and `credential` in the
   profile ConfigMap instead of the in-cluster example.
-- `serviceAccount.create: true` makes Helm create and use
-  `grafana-kubescape-reader`; `deploy/rbac-helm.yaml` grants that chart-created
-  ServiceAccount read-only Storage permissions. Ensure `automountServiceAccountToken: true`
-  so the plugin can use the in-cluster projected token.
+- `serviceAccount.create: true` makes Helm create and use the ServiceAccount
+  named by `serviceAccount.name` (or the release fullname when omitted).
+  `rbac.create: true` plus `rbac.extraClusterRoleRules` puts the read-only
+  Storage rules on the chart's ClusterRole and binds it to that same
+  chart-created ServiceAccount in the release namespace. Keep
+  `automountServiceAccountToken: true` so the plugin can use the in-cluster
+  projected token. Do not set `rbac.namespaced: true` for cluster-wide Storage
+  reads.
 - The `sidecar.plugins` sidecar watches the labeled ConfigMap and reloads
   `apps.yaml` dynamically. This avoids needing to restart Grafana after plugin
   provisioning changes. For a static mount instead, ensure the plugin is
