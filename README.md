@@ -55,7 +55,7 @@ Install on a standalone Grafana host:
 ```bash
 PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
 sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
-sudo unzip -q apoorva64-kubescape-app-1.0.5.zip -d "${PLUGINS_DIR}"
+sudo unzip -q apoorva64-kubescape-app-1.0.6.zip -d "${PLUGINS_DIR}"
 sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
 sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
@@ -68,6 +68,121 @@ Notes:
 - Unsigned local builds require `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` on isolated development instances. Sign the package with `npm run sign` for shared/production deployment.
 - After restarting, verify **Administration → Plugins → Kubescape Security** is enabled and configure the profile in provisioning `jsonData.profile` (see `provisioning/plugins/apps.yaml`). Then check `/plugins/apoorva64-kubescape-app` or backend health.
 - The plugin directory name must match the plugin ID `apoorva64-kubescape-app`.
+
+### Install from a GitHub Release with Helm
+
+The release workflow publishes a versioned ZIP asset named
+`apoorva64-kubescape-app-<version>.zip` on each `v*` GitHub release. For example:
+
+```text
+https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.6/apoorva64-kubescape-app-1.0.6.zip
+```
+
+The following example uses the Grafana community Helm chart to run Grafana in the
+`observability` namespace with an in-cluster read-only service account. Adjust
+the namespace, profile, and version for your deployment.
+
+1. Create the namespace and read-only RBAC:
+
+```bash
+kubectl create namespace observability
+kubectl apply -f deploy/rbac.yaml
+```
+
+2. Provision the plugin profile from `provisioning/plugins/apps.yaml` (edit
+`grafanaNamespace`, `namespaceCeiling`, and bindings first if your Grafana
+namespace differs):
+
+```bash
+kubectl create configmap kubescape-plugin-provisioning -n observability \
+  --from-file=apps.yaml=provisioning/plugins/apps.yaml \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+3. Create a Helm values file, for example `values-kubescape.yaml`:
+
+```yaml
+serviceAccount:
+  create: false
+  name: grafana-kubescape-reader
+
+env:
+  # Remove this line if you install a Grafana-signed release.
+  GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: apoorva64-kubescape-app
+
+extraInitContainers:
+  - name: install-kubescape-plugin
+    image: alpine:3.20
+    command:
+      - sh
+      - -ec
+      - |
+        apk add --no-cache ca-certificates curl unzip
+        PLUGIN_VERSION="${PLUGIN_VERSION}"
+        ZIP="apoorva64-kubescape-app-${PLUGIN_VERSION}.zip"
+        URL="https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v${PLUGIN_VERSION}/${ZIP}"
+        curl -fsSL "$URL" -o "/tmp/${ZIP}"
+        rm -rf /var/lib/grafana/plugins/apoorva64-kubescape-app
+        unzip -q "/tmp/${ZIP}" -d /var/lib/grafana/plugins
+        chmod -R a+rX /var/lib/grafana/plugins/apoorva64-kubescape-app
+        chmod +x /var/lib/grafana/plugins/apoorva64-kubescape-app/gpx_backend*
+    env:
+      - name: PLUGIN_VERSION
+        value: "1.0.6"
+    volumeMounts:
+      - name: kubescape-plugin-dir
+        mountPath: /var/lib/grafana/plugins
+
+extraVolumes:
+  - name: kubescape-plugin-dir
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: kubescape-plugin-dir
+    mountPath: /var/lib/grafana/plugins
+
+extraConfigmapMounts:
+  - name: kubescape-plugin-provisioning
+    mountPath: /etc/grafana/provisioning/plugins/apps.yaml
+    subPath: apps.yaml
+    configMap: kubescape-plugin-provisioning
+    readOnly: true
+```
+
+4. Install or upgrade Grafana with Helm:
+
+```bash
+helm repo add grafana https://grafana.github.io/helm-charts
+helm repo update
+helm upgrade --install grafana grafana/grafana \
+  --namespace observability \
+  --create-namespace \
+  -f values-kubescape.yaml
+```
+
+5. Verify the init container extracted the plugin and Grafana loaded it:
+
+```bash
+kubectl logs -n observability deploy/grafana -c install-kubescape-plugin
+kubectl logs -n observability deploy/grafana -c grafana | grep -i kubescape
+```
+
+Then open **Administration → Plugins → Kubescape Security** or the configured
+`/a/apoorva64-kubescape-app/overview` route. The emptyDir is recreated if the
+pod is rescheduled and the init container re-downloads the release ZIP. For
+air-gapped clusters, mirror the release ZIP in an internal HTTP server and change
+the `URL` in the init container.
+
+Notes:
+
+- The current release workflow produces unsigned artifacts unless signing is
+  enabled; use `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS` only for trusted
+  self-hosted deployments or install a properly signed release.
+- In-cluster mode needs no kubeconfig. For mounted-kubeconfig mode, add a Secret
+  volume and set `connectionMode: mounted-kubeconfig` and `credential` in the
+  profile ConfigMap instead of the in-cluster example.
+- Ensure the Grafana pod runs as `grafana-kubescape-reader` and that the
+  Storage CRDs from `deploy/rbac.yaml` are installed in the cluster.
 
 The page routes are:
    - `/a/apoorva64-kubescape-app/overview` (default; vulnerability and compliance statistics)
