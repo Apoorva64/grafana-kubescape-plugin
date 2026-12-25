@@ -185,7 +185,7 @@ describe('Compliance detail pages', () => {
     expect(evaluationUrl?.searchParams.get('resourceId')).toBe('res-1');
   });
 
-  test('Evaluation detail shows withheld evidence state without fetching evidence rows', async () => {
+  test('Evaluation detail shows withheld evidence state plus catalog guidance', async () => {
     const evaluation = makeEvaluation({ evidenceState: 'withheld' });
     const mock = installFetchMock((_options, url) => {
       if (url.pathname.endsWith('/v1/compliance/summary')) {
@@ -195,7 +195,36 @@ describe('Compliance detail pages', () => {
         return { data: makeEvaluationPage(complianceMeta(), [evaluation]) };
       }
       if (url.pathname.includes('/evidence')) {
-        return { data: { meta: complianceMeta(), total: 0, limit: 50, offset: 0, items: [] } };
+        return {
+          data: {
+            meta: complianceMeta(),
+            total: 2,
+            limit: 50,
+            offset: 0,
+            items: [
+              {
+                id: 'ev-withheld',
+                evaluationId: 'eval-1',
+                ruleName: null,
+                failedPath: null,
+                fixPath: null,
+                guidance: null,
+                source: 'scan',
+                withheld: true,
+              },
+              {
+                id: 'ev-guidance',
+                evaluationId: 'eval-1',
+                ruleName: null,
+                failedPath: null,
+                fixPath: null,
+                guidance: 'Reviewed catalog guidance.',
+                source: 'catalog',
+                withheld: false,
+              },
+            ],
+          },
+        };
       }
       return { data: makeChoicePage([]) };
     });
@@ -210,6 +239,7 @@ describe('Compliance detail pages', () => {
 
     expect(await screen.findByRole('heading', { name: 'Evaluation C-0057' })).toBeInTheDocument();
     expect(await screen.findByText('Details withheld')).toBeInTheDocument();
+    expect(await screen.findByText('Reviewed catalog guidance.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'C-0057' })).toHaveAttribute(
       'href',
       '/a/apoorva64-kubescape-app/compliance/controls/C-0057?namespace=shop&framework=nsaframework'
@@ -219,7 +249,7 @@ describe('Compliance detail pages', () => {
       '/a/apoorva64-kubescape-app/compliance/resources/res-1?namespace=shop&framework=nsaframework'
     );
     const evidenceCalls = parsedCalls(mock).filter((call) => call.url.pathname.includes('/evidence'));
-    expect(evidenceCalls.length).toBe(0);
+    expect(evidenceCalls.length).toBe(1);
   });
 
   test('Evaluation detail renders sanitized evidence rows for ready evaluations', async () => {

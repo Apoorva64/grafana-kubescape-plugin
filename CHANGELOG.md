@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.20 (2026-12-25)
+
+- Accept Kubernetes-style map-key field paths such as `metadata.labels[pod-security.kubernetes.io/enforce]` in evidence sanitization so valid WCS evidence is no longer unnecessarily withheld.
+- Keep failed WCS rules visible when the producer emits empty path entries by falling back to the sanitized rule name and catalog guidance.
+- Disambiguate duplicate WCS objects for the same target by matching the selected WCSS storage key.
+- Show catalog guidance and explicit withheld markers on evaluation detail pages for non-ready evidence states.
+
 ## 1.0.19 (2026-12-25)
 
 - Re-enable sanitized WCS evidence collection in the example deployment profiles, provisioned Grafana profile and e2e profile.

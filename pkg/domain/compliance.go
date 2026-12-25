@@ -558,6 +558,20 @@ func resolveEvidence(in ComplianceInput, rec *EvaluationRecord, candidates []Evi
 			}
 		}
 	}
+	if len(matching) > 1 {
+		// RBAC scans can produce an extra WCS for the same workload identity.
+		// Prefer the object whose storage key matches the selected WCSS summary;
+		// otherwise keep the ambiguity withheld.
+		var sameSource []EvidenceScanRecord
+		for _, c := range matching {
+			if c.Key == rec.SourceKey {
+				sameSource = append(sameSource, c)
+			}
+		}
+		if len(sameSource) == 1 {
+			matching = sameSource
+		}
+	}
 	if len(matching) != 1 {
 		rec.EvidenceState = EvidenceWithheld
 		id := OpaqueID("ev_", strings.Join([]string{"evidence", rec.ID, "withheld"}, "|"))
@@ -610,43 +624,52 @@ func sanitizeEvidenceRules(evalID string, rules []RawRuleEvidence, remediation s
 	if guidanceText != "" {
 		guidance = &guidanceText
 	}
+	addItem := func(ruleName, failed, fix string) {
+		k := itemKey{rule: ruleName, failed: failed, fix: fix}
+		if seen[k] {
+			return
+		}
+		seen[k] = true
+		items = append(items, EvidenceItem{
+			ID:         evidenceItemID(evalID, k.rule, k.failed, k.fix),
+			RuleName:   strPtrNonEmpty(ruleName, 512),
+			FailedPath: strPtrNonEmpty(failed, 512),
+			FixPath:    strPtrNonEmpty(fix, 512),
+			Guidance:   guidance,
+			Source:     "scan",
+		})
+	}
 	sortedRules := append([]RawRuleEvidence(nil), rules...)
 	sort.SliceStable(sortedRules, func(i, j int) bool { return sortedRules[i].RuleName < sortedRules[j].RuleName })
 	for _, rule := range sortedRules {
+		rawRuleName := strings.TrimSpace(rule.RuleName)
 		ruleName, ruleOK := SafeRuleName(rule.RuleName)
 		if !ruleOK {
-			if strings.TrimSpace(rule.RuleName) != "" || len(rule.Paths) > 0 {
+			if rawRuleName != "" {
 				hadUnsafe = true
 			}
 			ruleName = ""
 		}
-		if len(rule.Paths) == 0 {
-			if ruleName == "" {
+		hasPathData := false
+		for _, p := range rule.Paths {
+			failedRaw := strings.TrimSpace(p.FailedPath)
+			fixRaw := strings.TrimSpace(p.FixPath)
+			fixValue := strings.TrimSpace(p.FixValue)
+			fixCommand := strings.TrimSpace(p.FixCommand)
+			if failedRaw == "" && fixRaw == "" && fixValue == "" && fixCommand == "" {
 				continue
 			}
-			k := itemKey{rule: ruleName}
-			if !seen[k] {
-				seen[k] = true
-				items = append(items, EvidenceItem{
-					ID:       evidenceItemID(evalID, k.rule, "", ""),
-					RuleName: strPtrNonEmpty(ruleName, 512),
-					Guidance: guidance,
-					Source:   "scan",
-				})
-			}
-			continue
-		}
-		for _, p := range rule.Paths {
+			hasPathData = true
 			fp, fpOK := SanitizeFieldPath(p.FailedPath)
-			if strings.TrimSpace(p.FailedPath) != "" && !fpOK {
+			if failedRaw != "" && !fpOK {
 				hadUnsafe = true
 			}
 			fx, fxOK := SanitizeFieldPath(p.FixPath)
-			if strings.TrimSpace(p.FixPath) != "" && !fxOK {
+			if fixRaw != "" && !fxOK {
 				hadUnsafe = true
 			}
 			if !fpOK && !fxOK {
-				if strings.TrimSpace(p.FixValue) != "" || strings.TrimSpace(p.FixCommand) != "" {
+				if fixValue != "" || fixCommand != "" {
 					hadUnsafe = true
 				}
 				continue
@@ -655,19 +678,17 @@ func sanitizeEvidenceRules(evalID string, rules []RawRuleEvidence, remediation s
 				hadUnsafe = true
 				continue
 			}
-			k := itemKey{rule: ruleName, failed: fp, fix: fx}
-			if seen[k] {
-				continue
+			addItem(ruleName, fp, fx)
+		}
+		if !hasPathData {
+			// Some producers emit failed rules without path details. Keep the
+			// safe rule name and catalog guidance visible instead of dropping
+			// the whole evidence record.
+			if ruleName != "" {
+				addItem(ruleName, "", "")
+			} else if rawRuleName != "" {
+				hadUnsafe = true
 			}
-			seen[k] = true
-			items = append(items, EvidenceItem{
-				ID:         evidenceItemID(evalID, k.rule, k.failed, k.fix),
-				RuleName:   strPtrNonEmpty(ruleName, 512),
-				FailedPath: strPtrNonEmpty(fp, 512),
-				FixPath:    strPtrNonEmpty(fx, 512),
-				Guidance:   guidance,
-				Source:     "scan",
-			})
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].ID < items[j].ID })

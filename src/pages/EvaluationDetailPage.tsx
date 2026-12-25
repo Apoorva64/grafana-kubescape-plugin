@@ -37,11 +37,11 @@ function evidenceStateMessage(state: Evaluation['evidenceState']): string {
     case 'pending':
       return 'Evidence is pending background retrieval. The evaluation summary remains available; refresh this view after a short delay.';
     case 'unavailable':
-      return 'Evidence is unavailable for this evaluation. The evaluation summary remains authoritative.';
+      return 'Evidence is unavailable for this evaluation. The evaluation summary remains authoritative. Catalog guidance is shown below when available.';
     case 'withheld':
-      return 'Details withheld. The sanitizer could not prove that the evidence fields are safe to display.';
+      return 'Details withheld. The sanitizer could not prove that some evidence fields are safe to display. Catalog guidance and withheld markers are shown below.';
     case 'disabled':
-      return 'Evidence collection is disabled in this deployment profile. Catalog guidance remains available.';
+      return 'Evidence collection is disabled in this deployment profile. Catalog guidance remains available below.';
     case 'ready':
     default:
       return 'Evidence is ready.';
@@ -140,7 +140,7 @@ function EvaluationDetailPage() {
   const data = evaluation.data;
   const isReady = data?.evidenceState === 'ready';
   const evidence = useLazyData<EvidencePage>(
-    isReady && scope.revision && id
+    data && scope.revision && id
       ? `evaluation-evidence|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
       : '',
     (signal) =>
@@ -254,7 +254,7 @@ function EvaluationDetailPage() {
             <DetailSection
               title="Evidence"
               action={
-                isReady && page ? (
+                page ? (
                   <span className={styles.subtle}>{page.total} evidence record{page.total === 1 ? '' : 's'}</span>
                 ) : undefined
               }
@@ -275,73 +275,75 @@ function EvaluationDetailPage() {
                   {evidenceStateMessage(data.evidenceState)}
                 </Alert>
               ) : (
-                <>
-                  <div className={evidenceStyles.readyNote} role="status">
-                    {evidenceStateMessage('ready')} Sanitized rule paths and reviewed guidance are shown below.
-                  </div>
-                  {evidence.error ? (
-                    <ErrorState error={evidence.error} onRetry={evidence.reload} compact title="Could not load evidence" />
-                  ) : null}
-                  {evidence.loading ? (
-                    <div className={evidenceStyles.loading} role="status">
-                      <Spinner size="sm" /> Loading sanitized evidence…
-                    </div>
-                  ) : null}
-                  {!evidence.loading && !evidence.error && page && page.items.length === 0 ? (
-                    <EmptyState
-                      compact
-                      title="No sanitized rule paths"
-                      message="No sanitized rule paths were recorded for this evaluation."
-                    />
-                  ) : null}
-                  {page && page.items.length > 0 ? (
-                    <ul className={evidenceStyles.evidenceList}>
-                      {page.items.map((item) => (
-                        <li key={item.id} className={evidenceStyles.evidenceItem}>
-                          {item.withheld ? (
-                            <Alert severity="warning" title="Details withheld">
-                              Details withheld. This evidence entry could not be verified as safe to display.
-                            </Alert>
-                          ) : (
-                            <>
-                              <div className={evidenceStyles.evidenceHeader}>
-                                <strong>{item.ruleName || 'Rule path'}</strong>
-                                <span className={evidenceStyles.muted}>Source: {item.source}</span>
-                              </div>
-                              <dl className={evidenceStyles.paths}>
-                                <div>
-                                  <dt>Failed path</dt>
-                                  <dd>{item.failedPath ?? EM_DASH}</dd>
-                                </div>
-                                <div>
-                                  <dt>Fix path</dt>
-                                  <dd>{item.fixPath ?? EM_DASH}</dd>
-                                </div>
-                              </dl>
-                              {item.guidance ? (
-                                <div className={evidenceStyles.guidance}>
-                                  <div className={evidenceStyles.guidanceText}>{item.guidance}</div>
-                                  <CopyGuidanceButton guidance={item.guidance} />
-                                </div>
-                              ) : null}
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {page ? (
-                    <DataPagination
-                      total={page.total}
-                      limit={page.limit}
-                      offset={offset}
-                      onOffsetChange={setOffset}
-                      onLimitChange={setLimit}
-                      loading={evidence.loading}
-                    />
-                  ) : null}
-                </>
+                <div className={evidenceStyles.readyNote} role="status">
+                  {evidenceStateMessage('ready')} Sanitized rule paths and reviewed guidance are shown below.
+                </div>
               )}
+              {evidence.error ? (
+                <ErrorState error={evidence.error} onRetry={evidence.reload} compact title="Could not load evidence" />
+              ) : null}
+              {evidence.loading ? (
+                <div className={evidenceStyles.loading} role="status">
+                  <Spinner size="sm" /> Loading sanitized evidence…
+                </div>
+              ) : null}
+              {!evidence.loading && !evidence.error && page && page.items.length === 0 ? (
+                <EmptyState
+                  compact
+                  title={isReady ? 'No sanitized rule paths' : 'No additional evidence records'}
+                  message={
+                    isReady
+                      ? 'No sanitized rule paths were recorded for this evaluation.'
+                      : 'No catalog guidance or sanitized rule paths are available for this evaluation state.'
+                  }
+                />
+              ) : null}
+              {page && page.items.length > 0 ? (
+                <ul className={evidenceStyles.evidenceList}>
+                  {page.items.map((item) => (
+                    <li key={item.id} className={evidenceStyles.evidenceItem}>
+                      {item.withheld ? (
+                        <Alert severity="warning" title="Evidence entry withheld">
+                          This evidence entry could not be verified as safe to display.
+                        </Alert>
+                      ) : (
+                        <>
+                          <div className={evidenceStyles.evidenceHeader}>
+                            <strong>{item.ruleName || 'Rule path'}</strong>
+                            <span className={evidenceStyles.muted}>Source: {item.source}</span>
+                          </div>
+                          <dl className={evidenceStyles.paths}>
+                            <div>
+                              <dt>Failed path</dt>
+                              <dd>{item.failedPath ?? EM_DASH}</dd>
+                            </div>
+                            <div>
+                              <dt>Fix path</dt>
+                              <dd>{item.fixPath ?? EM_DASH}</dd>
+                            </div>
+                          </dl>
+                          {item.guidance ? (
+                            <div className={evidenceStyles.guidance}>
+                              <div className={evidenceStyles.guidanceText}>{item.guidance}</div>
+                              <CopyGuidanceButton guidance={item.guidance} />
+                            </div>
+                          ) : null}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {page ? (
+                <DataPagination
+                  total={page.total}
+                  limit={page.limit}
+                  offset={offset}
+                  onOffsetChange={setOffset}
+                  onLimitChange={setLimit}
+                  loading={evidence.loading}
+                />
+              ) : null}
             </DetailSection>
           </>
         )}

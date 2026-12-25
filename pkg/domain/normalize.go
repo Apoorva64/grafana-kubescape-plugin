@@ -388,7 +388,9 @@ func SanitizeURLs(raw []string, max int) ([]string, bool) {
 	return out, truncated
 }
 
-var safePathPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+|\[[0-9]+\])*$`)
+// Bracket segments accept either a numeric list index or a safe Kubernetes-style
+// map key (for example metadata.labels[pod-security.kubernetes.io/enforce]).
+var safePathPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+|\[(?:[0-9]+|[A-Za-z0-9_][A-Za-z0-9._/-]*)\])*$`)
 
 // SanitizeFieldPath accepts only a field path, never a value or command.
 func SanitizeFieldPath(raw string) (string, bool) {
