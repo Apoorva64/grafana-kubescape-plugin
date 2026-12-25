@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { ControlDetailResponse, EvaluationPage } from '../api/types';
 import { AppNav } from '../components/common/AppNav';
-import { DataTable, DataTableColumn } from '../components/common/DataTable';
+import { DataTable, DataTableColumn, SortState } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { DataPagination } from '../components/common/Pagination';
@@ -27,6 +27,7 @@ import {
 } from '../components/vulnerabilities/detailShared';
 import { useComplianceDetailRevision } from '../hooks/useComplianceDetailRevision';
 import { useLazyData } from '../hooks/useLazyData';
+import { useTableSort } from '../hooks/useTableSort';
 import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, formatPercent, isSafeHttpsUrl, resourcesLabel } from '../utils/format';
 
@@ -35,6 +36,9 @@ const TABS: DetailTab[] = ['overview', 'evaluations'];
 const TAB_LABELS: Record<DetailTab, string> = {
   overview: 'Overview',
   evaluations: 'Evaluations',
+};
+const SORT_DEFAULTS: Partial<Record<DetailTab, SortState>> = {
+  evaluations: { field: 'severity', order: 'desc' },
 };
 
 function ControlDetailPage() {
@@ -58,6 +62,9 @@ function ControlDetailPage() {
   const limit = pageState.key === pageKey ? pageState.limit : 50;
   const setOffset = (value: number) => setPageState({ key: pageKey, offset: Math.max(0, value), limit });
   const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit: value });
+  const { sort: tableSort, onSortChange } = useTableSort(activeTab, SORT_DEFAULTS, () =>
+    setPageState({ key: pageKey, offset: 0, limit })
+  );
   const baseParams = {
     namespace: scope.namespaces.length ? scope.namespaces : undefined,
     kind: scope.kinds.length ? scope.kinds : undefined,
@@ -73,11 +80,18 @@ function ControlDetailPage() {
 
   const evaluations = useLazyData<EvaluationPage>(
     activeTab === 'evaluations' && scope.revision != null
-      ? `control-evaluations|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `control-evaluations|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listEvaluations(
-        { ...baseParams, controlId: id, limit, offset, sort: 'severity', order: 'desc' },
+        {
+          ...baseParams,
+          controlId: id,
+          limit,
+          offset,
+          sort: tableSort.field as 'severity' | 'status' | 'controlId' | 'resource' | 'lastScanAt',
+          order: tableSort.order,
+        },
         { signal }
       ),
     scope.reportConflict
@@ -91,6 +105,7 @@ function ControlDetailPage() {
     {
       key: 'resource',
       header: 'Resource',
+      sortKey: 'resource',
       render: (row) =>
         row.resource.id ? (
           <a className={styles.link} href={resourceDetailHref(row.resource.id, detailScope)}>
@@ -100,15 +115,16 @@ function ControlDetailPage() {
           resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name)
         ),
     },
-    { key: 'status', header: 'Status', render: (row) => row.status },
+    { key: 'status', header: 'Status', sortKey: 'status', render: (row) => row.status },
     {
       key: 'severity',
       header: 'Severity',
+      sortKey: 'severity',
       render: (row) => <SeverityBadge severity={row.severity} />,
     },
     { key: 'subStatus', header: 'Sub-status', render: (row) => row.subStatus ?? EM_DASH },
     { key: 'evidence', header: 'Evidence state', render: (row) => row.evidenceState },
-    { key: 'scan', header: 'Last scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Last scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
     {
       key: 'action',
       header: 'Evidence',
@@ -259,6 +275,8 @@ function ControlDetailPage() {
                   columns={evaluationColumns}
                   getRowId={(row) => row.id}
                   caption={`Resource-control evaluations for ${title}`}
+                  sort={tableSort}
+                  onSortChange={onSortChange}
                   loading={evaluations.loading}
                   emptyState={<EmptyState title="No evaluations observed" message="No resource-control evaluations are visible for this control in the selected scope." />}
                 />

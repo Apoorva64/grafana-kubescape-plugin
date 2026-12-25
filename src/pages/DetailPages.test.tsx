@@ -157,6 +157,63 @@ describe('Vulnerability detail pages', () => {
     });
   });
 
+  test('CVE detail child tabs sort through the API', async () => {
+    const advisory = makeAdvisory({ id: 'ADV-1', displayId: 'CVE-2024-0001' });
+    const mock = installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            data: {
+              ...advisory,
+              description: null,
+              references: [],
+              relatedIds: [],
+              epss: null,
+              exploitable: null,
+              previewTruncated: false,
+            },
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/images')) {
+        return { data: makeImagePage() };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities/cves/ADV-1?namespace=shop']}>
+        <Routes>
+          <Route path="/vulnerabilities/cves/:id" element={<CveDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Images' }));
+    await screen.findByRole('link', { name: /sha256:/i });
+
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Latest scan/i }));
+    await waitFor(() => {
+      const imageCalls = mock.mock.calls
+        .map(([options]) => new URL((options as { url: string }).url, 'http://localhost'))
+        .filter((url) => url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/images'));
+      expect(imageCalls.some((url) => url.searchParams.get('sort') === 'lastScanAt' && url.searchParams.get('order') === 'desc')).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Latest scan/i }));
+    await waitFor(() => {
+      const imageCalls = mock.mock.calls
+        .map(([options]) => new URL((options as { url: string }).url, 'http://localhost'))
+        .filter((url) => url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/images'));
+      expect(imageCalls.some((url) => url.searchParams.get('sort') === 'lastScanAt' && url.searchParams.get('order') === 'asc')).toBe(true);
+    });
+  });
+
   test('Namespace detail opens a dedicated page with CVEs/workloads/images/diagnostics tabs', async () => {
     installFetchMock((_options, url) => {
       if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {

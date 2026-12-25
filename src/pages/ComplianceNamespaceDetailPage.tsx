@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { ControlPage, EvaluationPage, ResourcePage } from '../api/types';
 import { AppNav } from '../components/common/AppNav';
-import { DataTable, DataTableColumn } from '../components/common/DataTable';
+import { DataTable, DataTableColumn, SortState } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { DataPagination } from '../components/common/Pagination';
@@ -29,6 +29,7 @@ import {
 import { SeveritySummary } from '../components/vulnerabilities/shared';
 import { useComplianceDetailRevision } from '../hooks/useComplianceDetailRevision';
 import { useLazyData } from '../hooks/useLazyData';
+import { useTableSort } from '../hooks/useTableSort';
 import { EM_DASH, formatDateTime, formatPercent, resourcesLabel } from '../utils/format';
 
 type DetailTab = 'overview' | 'controls' | 'resources' | 'evaluations';
@@ -38,6 +39,11 @@ const TAB_LABELS: Record<DetailTab, string> = {
   controls: 'Controls',
   resources: 'Resources',
   evaluations: 'Evaluations',
+};
+const SORT_DEFAULTS: Partial<Record<DetailTab, SortState>> = {
+  controls: { field: 'status', order: 'asc' },
+  resources: { field: 'status', order: 'asc' },
+  evaluations: { field: 'severity', order: 'desc' },
 };
 
 function resultCountsText(counts: ControlPage['items'][number]['resources']): string {
@@ -65,6 +71,9 @@ function ComplianceNamespaceDetailPage() {
   const limit = pageState.key === pageKey ? pageState.limit : 50;
   const setOffset = (value: number) => setPageState({ key: pageKey, offset: Math.max(0, value), limit });
   const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit: value });
+  const { sort: tableSort, onSortChange } = useTableSort(activeTab, SORT_DEFAULTS, () =>
+    setPageState({ key: pageKey, offset: 0, limit })
+  );
   const baseParams = {
     namespace: [namespaceName],
     kind: scope.kinds.length ? scope.kinds : undefined,
@@ -74,11 +83,17 @@ function ComplianceNamespaceDetailPage() {
 
   const controls = useLazyData<ControlPage>(
     activeTab === 'controls' && scope.revision != null
-      ? `namespace-compliance-controls|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-compliance-controls|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listControls(
-        { ...baseParams, limit, offset, sort: 'status', order: 'asc' },
+        {
+          ...baseParams,
+          limit,
+          offset,
+          sort: tableSort.field as 'status' | 'severity' | 'id' | 'name' | 'observedScore',
+          order: tableSort.order,
+        },
         { signal }
       ),
     scope.reportConflict
@@ -86,11 +101,17 @@ function ComplianceNamespaceDetailPage() {
 
   const resources = useLazyData<ResourcePage>(
     activeTab === 'resources' && scope.revision != null
-      ? `namespace-compliance-resources|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-compliance-resources|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listResources(
-        { ...baseParams, limit, offset, sort: 'status', order: 'asc' },
+        {
+          ...baseParams,
+          limit,
+          offset,
+          sort: tableSort.field as 'status' | 'severity' | 'name' | 'failedControls' | 'lastScanAt',
+          order: tableSort.order,
+        },
         { signal }
       ),
     scope.reportConflict
@@ -98,32 +119,40 @@ function ComplianceNamespaceDetailPage() {
 
   const evaluations = useLazyData<EvaluationPage>(
     activeTab === 'evaluations' && scope.revision != null
-      ? `namespace-compliance-evaluations|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-compliance-evaluations|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listEvaluations(
-        { ...baseParams, limit, offset, sort: 'severity', order: 'desc' },
+        {
+          ...baseParams,
+          limit,
+          offset,
+          sort: tableSort.field as 'severity' | 'status' | 'controlId' | 'resource' | 'lastScanAt',
+          order: tableSort.order,
+        },
         { signal }
       ),
     scope.reportConflict
   );
 
   const controlColumns: Array<DataTableColumn<ControlPage['items'][number]>> = [
-    { key: 'status', header: 'Result', render: (row) => row.status },
-    { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
+    { key: 'status', header: 'Result', sortKey: 'status', render: (row) => row.status },
+    { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     {
       key: 'id',
       header: 'ID',
+      sortKey: 'id',
       render: (row) => (
         <a className={styles.link} href={controlDetailHref(row.id, detailScope)}>
           {row.id}
         </a>
       ),
     },
-    { key: 'name', header: 'Control', render: (row) => row.name },
+    { key: 'name', header: 'Control', sortKey: 'name', render: (row) => row.name },
     {
       key: 'score',
       header: 'Observed compliance',
+      sortKey: 'observedScore',
       render: (row) => (row.observedScore === null ? EM_DASH : formatPercent(row.observedScore)),
     },
     { key: 'resources', header: 'Resource results', render: (row) => <span>{resultCountsText(row.resources)}</span> },
@@ -134,32 +163,35 @@ function ComplianceNamespaceDetailPage() {
     {
       key: 'name',
       header: 'Name',
+      sortKey: 'name',
       render: (row) => (
         <a className={styles.link} href={resourceDetailHref(row.id, detailScope)}>
           {row.target.name}
         </a>
       ),
     },
-    { key: 'status', header: 'Status', render: (row) => row.status },
+    { key: 'status', header: 'Status', sortKey: 'status', render: (row) => row.status },
     {
       key: 'failedSeverity',
       header: 'Failed controls by severity',
+      sortKey: 'severity',
       render: (row) => <SeveritySummary counts={row.failedBySeverity} />,
     },
-    { key: 'failedControls', header: 'Failed controls', render: (row) => row.controls.failed },
+    { key: 'failedControls', header: 'Failed controls', sortKey: 'failedControls', render: (row) => row.controls.failed },
     { key: 'evidence', header: 'Evidence state', render: (row) => row.evidenceState },
     {
       key: 'pass',
       header: 'Observed pass',
       render: (row) => (row.observedPassPercent === null ? EM_DASH : formatPercent(row.observedPassPercent)),
     },
-    { key: 'scan', header: 'Last scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Last scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const evaluationColumns: Array<DataTableColumn<EvaluationPage['items'][number]>> = [
     {
       key: 'control',
       header: 'Control',
+      sortKey: 'controlId',
       render: (row) => (
         <a className={styles.link} href={controlDetailHref(row.controlId, detailScope)}>
           {row.controlId}
@@ -169,6 +201,7 @@ function ComplianceNamespaceDetailPage() {
     {
       key: 'resource',
       header: 'Resource',
+      sortKey: 'resource',
       render: (row) =>
         row.resource.id ? (
           <a className={styles.link} href={resourceDetailHref(row.resource.id, detailScope)}>
@@ -178,10 +211,10 @@ function ComplianceNamespaceDetailPage() {
           resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name)
         ),
     },
-    { key: 'status', header: 'Status', render: (row) => row.status },
-    { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
+    { key: 'status', header: 'Status', sortKey: 'status', render: (row) => row.status },
+    { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     { key: 'evidence', header: 'Evidence state', render: (row) => row.evidenceState },
-    { key: 'scan', header: 'Last scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Last scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
     {
       key: 'action',
       header: 'Evidence',
@@ -214,6 +247,8 @@ function ComplianceNamespaceDetailPage() {
           columns={controlColumns}
           getRowId={(row) => row.id}
           caption={`Compliance controls observed in namespace ${namespaceName}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={controls.loading}
           emptyState={<EmptyState title="No controls observed" message="No compliance controls are visible for this namespace in the selected scope." />}
         />
@@ -226,6 +261,8 @@ function ComplianceNamespaceDetailPage() {
           columns={resourceColumns}
           getRowId={(row) => row.id}
           caption={`Compliance resources in namespace ${namespaceName}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={resources.loading}
           emptyState={<EmptyState title="No resources observed" message="No compliance resources are visible for this namespace in the selected scope." />}
         />
@@ -237,6 +274,8 @@ function ComplianceNamespaceDetailPage() {
         columns={evaluationColumns}
         getRowId={(row) => row.id}
         caption={`Compliance evaluations in namespace ${namespaceName}`}
+        sort={tableSort}
+        onSortChange={onSortChange}
         loading={evaluations.loading}
         emptyState={<EmptyState title="No evaluations observed" message="No compliance evaluations are visible for this namespace in the selected scope." />}
       />

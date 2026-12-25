@@ -13,7 +13,7 @@ import {
   WorkloadPage,
 } from '../api/types';
 import { AppNav } from '../components/common/AppNav';
-import { DataTable, DataTableColumn } from '../components/common/DataTable';
+import { DataTable, DataTableColumn, SortState } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { DataPagination } from '../components/common/Pagination';
@@ -35,6 +35,7 @@ import {
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
+import { useTableSort } from '../hooks/useTableSort';
 import { useVulnerabilityDetailRevision } from '../hooks/useVulnerabilityDetailRevision';
 import { ROUTES } from '../constants';
 import { EM_DASH, formatBoolean, formatCount, formatDateTime, formatPercent, shortDigest } from '../utils/format';
@@ -48,6 +49,13 @@ const TAB_LABELS: Record<DetailTab, string> = {
   findings: 'Findings',
   exposures: 'Exposures',
   namespaces: 'Namespaces',
+};
+const SORT_DEFAULTS: Partial<Record<DetailTab, SortState>> = {
+  cves: { field: 'severity', order: 'desc' },
+  workloads: { field: 'critical', order: 'desc' },
+  findings: { field: 'severity', order: 'desc' },
+  exposures: { field: 'severity', order: 'desc' },
+  namespaces: { field: 'critical', order: 'desc' },
 };
 
 function ImageDetailPage() {
@@ -67,6 +75,9 @@ function ImageDetailPage() {
   const limit = pageState.key === pageKey ? pageState.limit : 50;
   const setOffset = (value: number) => setPageState({ key: pageKey, offset: Math.max(0, value), limit });
   const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit: value });
+  const { sort: tableSort, onSortChange } = useTableSort(activeTab, SORT_DEFAULTS, () =>
+    setPageState({ key: pageKey, offset: 0, limit })
+  );
 
   const baseParams = {
     ...(scope.inventoryParams as FindingFilters),
@@ -80,55 +91,55 @@ function ImageDetailPage() {
 
   const cves = useLazyData<AdvisoryPage>(
     activeTab === 'cves' && scope.revision != null
-      ? `image-cves|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `image-cves|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listAdvisories(
-        { ...baseParams, imageId: id, limit, offset, sort: 'severity', order: 'desc' },
+        { ...baseParams, imageId: id, limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const workloads = useLazyData<WorkloadPage>(
     activeTab === 'workloads' && scope.revision != null
-      ? `image-workloads|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `image-workloads|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listWorkloads(
-        { ...baseParams, imageId: id, limit, offset, sort: 'critical', order: 'desc' },
+        { ...baseParams, imageId: id, limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const findings = useLazyData<FindingPage>(
     activeTab === 'findings' && scope.revision != null
-      ? `image-findings|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `image-findings|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listFindings(
-        { ...baseParams, imageId: id, limit, offset, sort: 'severity', order: 'desc' },
+        { ...baseParams, imageId: id, limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const exposures = useLazyData<ExposurePage>(
     activeTab === 'exposures' && scope.revision != null
-      ? `image-exposures|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `image-exposures|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listExposures(
-        { ...baseParams, imageId: id, limit, offset, sort: 'severity', order: 'desc' },
+        { ...baseParams, imageId: id, limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const namespaces = useLazyData<NamespacePage>(
     activeTab === 'namespaces' && scope.revision != null
-      ? `image-namespaces|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}`
+      ? `image-namespaces|${scope.revision}|${id}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listNamespaces(
-        { ...baseParams, imageId: id, limit, offset, sort: 'critical', order: 'desc' },
+        { ...baseParams, imageId: id, limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
@@ -151,6 +162,7 @@ function ImageDetailPage() {
     {
       key: 'cvss',
       header: 'CVSS',
+      sortKey: 'cvss',
       render: (row) =>
         row.cvss ? `${row.cvss.baseScore.toFixed(1)}${row.cvss.version ? ` (v${row.cvss.version})` : ''}` : EM_DASH,
     },
@@ -168,6 +180,7 @@ function ImageDetailPage() {
     {
       key: 'workload',
       header: 'Workload',
+      sortKey: 'name',
       render: (row) => (
         <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
@@ -181,21 +194,23 @@ function ImageDetailPage() {
     },
     { key: 'containers', header: 'Containers', render: (row) => row.containerCount },
     { key: 'images', header: 'Images', render: (row) => row.imageCount },
-    { key: 'severity', header: 'Severity', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },
-    { key: 'findings', header: 'Matched findings', render: (row) => (row.counts ? row.counts.imageFindings : EM_DASH) },
+    { key: 'severity', header: 'Severity', sortKey: 'critical', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },
+    { key: 'findings', header: 'Matched findings', sortKey: 'findings', render: (row) => (row.counts ? row.counts.imageFindings : EM_DASH) },
     { key: 'association', header: 'Association', render: (row) => row.associationStatus },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const findingColumns: Array<DataTableColumn<FindingPage['items'][number]>> = [
     {
       key: 'advisory',
       header: 'CVE / advisory',
+      sortKey: 'advisory',
       render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
     },
     {
       key: 'package',
       header: 'Package',
+      sortKey: 'package',
       render: (row) => <PackageCell pkg={row.package} href={packageDetailHref(row.package.id, detailScope)} />,
     },
     { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
@@ -207,13 +222,14 @@ function ImageDetailPage() {
     },
     { key: 'workloads', header: 'Workloads', render: (row) => row.affectedWorkloads },
     { key: 'locations', header: 'Locations', render: (row) => row.locationCount },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const exposureColumns: Array<DataTableColumn<ExposurePage['items'][number]>> = [
     {
       key: 'workload',
       header: 'Workload',
+      sortKey: 'workload',
       render: (row) => (
         <a className={styles.link} href={workloadDetailHref(row.workload.id, detailScope)}>
           <TargetCell target={row.workload} />
@@ -225,6 +241,7 @@ function ImageDetailPage() {
     {
       key: 'advisory',
       header: 'CVE / advisory',
+      sortKey: 'advisory',
       render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryId}</a>,
     },
     { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
@@ -236,11 +253,13 @@ function ImageDetailPage() {
     {
       key: 'name',
       header: 'Namespace',
+      sortKey: 'name',
       render: (row) => <a className={styles.link} href={namespaceDetailHref(row.name, detailScope)}>{row.name}</a>,
     },
     {
       key: 'counts',
       header: 'Advisories / findings',
+      sortKey: 'findings',
       render: (row) =>
         row.counts ? `${row.counts.uniqueAdvisories} advisories · ${row.counts.imageFindings} findings` : 'No measured reports',
     },
@@ -252,7 +271,7 @@ function ImageDetailPage() {
       render: (row) =>
         row.coverage.coveragePercent === null ? EM_DASH : `${formatPercent(row.coverage.coveragePercent)} (${row.coverage.analyzed}/${row.coverage.observed})`,
     },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const currentPage =
@@ -306,6 +325,8 @@ function ImageDetailPage() {
           columns={cveColumns}
           getRowId={(row) => row.id}
           caption={`CVEs affecting ${title}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={cves.loading}
           emptyState={<EmptyState title="No CVEs observed" message="No advisories are visible for this image in the selected scope." />}
         />
@@ -318,6 +339,8 @@ function ImageDetailPage() {
           columns={workloadColumns}
           getRowId={(row) => row.id}
           caption={`Workloads using ${title}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={workloads.loading}
           emptyState={<EmptyState title="No workloads observed" message="No visible workloads use this image in the selected scope." />}
         />
@@ -330,6 +353,8 @@ function ImageDetailPage() {
           columns={findingColumns}
           getRowId={(row) => row.id}
           caption={`Findings in ${title}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={findings.loading}
           emptyState={<EmptyState title="No findings observed" message="No verified findings are visible for this image in the selected scope." />}
         />
@@ -342,6 +367,8 @@ function ImageDetailPage() {
           columns={exposureColumns}
           getRowId={(row) => row.id}
           caption={`Container exposures for ${title}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={exposures.loading}
           emptyState={<EmptyState title="No exposures observed" message="No container exposures are visible for this image in the selected scope." />}
         />
@@ -353,6 +380,8 @@ function ImageDetailPage() {
         columns={namespaceColumns}
         getRowId={(row) => row.id}
         caption={`Namespaces using ${title}`}
+        sort={tableSort}
+        onSortChange={onSortChange}
         loading={namespaces.loading}
         emptyState={<EmptyState title="No namespaces observed" message="No visible namespaces use this image in the selected scope." />}
       />

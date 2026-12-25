@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -353,5 +353,13 @@ describe('Compliance detail pages', () => {
       .map((call) => call.url)
       .find((url) => url.pathname.endsWith('/v1/compliance/controls'));
     expect(controlCall?.searchParams.get('namespace')).toBe('shop');
+
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Control/i }));
+    await waitFor(() => {
+      const sortedCall = parsedCalls(mock)
+        .map((call) => call.url)
+        .find((url) => url.pathname.endsWith('/v1/compliance/controls') && url.searchParams.get('sort') === 'name');
+      expect(sortedCall?.searchParams.get('order')).toBe('asc');
+    });
   });
 });

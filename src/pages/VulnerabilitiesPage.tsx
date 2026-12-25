@@ -502,6 +502,7 @@ function VulnerabilitiesPage() {
     {
       key: 'severity',
       header: 'Severity',
+      sortKey: 'critical',
       render: (row) => (
         <SeveritySummary
           counts={row.counts?.severity}
@@ -513,6 +514,7 @@ function VulnerabilitiesPage() {
     {
       key: 'findings',
       header: 'Matched findings',
+      sortKey: 'findings',
       render: (row) =>
         row.counts ? row.counts.imageFindings : !row.counts && row.coverage.unsupported > 0 ? 'Unknown' : 'No measured reports',
     },
@@ -525,6 +527,7 @@ function VulnerabilitiesPage() {
     {
       key: 'association',
       header: 'Association / scan',
+      sortKey: 'lastScanAt',
       render: (row) => (
         <div>
           <div>{row.associationStatus}</div>
@@ -563,6 +566,7 @@ function VulnerabilitiesPage() {
     {
       key: 'severity',
       header: 'Severity / fixes',
+      sortKey: 'critical',
       render: (row) => (
         <div>
           <div>
@@ -608,6 +612,7 @@ function VulnerabilitiesPage() {
     {
       key: 'advisories',
       header: 'Advisories / findings',
+      sortKey: 'findings',
       render: (row) =>
         row.counts
           ? `${row.counts.uniqueAdvisories} advisories · ${row.counts.imageFindings} findings`

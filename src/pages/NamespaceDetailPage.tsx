@@ -14,7 +14,7 @@ import {
 } from '../api/types';
 import { AppNav } from '../components/common/AppNav';
 import { CoverageStrip } from '../components/common/CoverageStrip';
-import { DataTable, DataTableColumn } from '../components/common/DataTable';
+import { DataTable, DataTableColumn, SortState } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { DataPagination } from '../components/common/Pagination';
@@ -35,6 +35,7 @@ import {
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
+import { useTableSort } from '../hooks/useTableSort';
 import { useVulnerabilityDetailRevision } from '../hooks/useVulnerabilityDetailRevision';
 import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, shortDigest } from '../utils/format';
@@ -47,6 +48,12 @@ const TAB_LABELS: Record<DetailTab, string> = {
   workloads: 'Workloads',
   images: 'Images',
   diagnostics: 'Diagnostics',
+};
+const SORT_DEFAULTS: Partial<Record<DetailTab, SortState>> = {
+  cves: { field: 'severity', order: 'desc' },
+  workloads: { field: 'critical', order: 'desc' },
+  images: { field: 'critical', order: 'desc' },
+  diagnostics: { field: 'observedAt', order: 'desc' },
 };
 
 function NamespaceDetailPage() {
@@ -66,6 +73,9 @@ function NamespaceDetailPage() {
   const limit = pageState.key === pageKey ? pageState.limit : 50;
   const setOffset = (value: number) => setPageState({ key: pageKey, offset: Math.max(0, value), limit });
   const setLimit = (value: number) => setPageState({ key: pageKey, offset: 0, limit: value });
+  const { sort: tableSort, onSortChange } = useTableSort(activeTab, SORT_DEFAULTS, () =>
+    setPageState({ key: pageKey, offset: 0, limit })
+  );
   const baseParams = { ...(scope.inventoryParams as FindingFilters), revision: scope.revision || undefined };
 
   const namespace = useLazyData<NamespacePage>(
@@ -81,40 +91,40 @@ function NamespaceDetailPage() {
 
   const cves = useLazyData<AdvisoryPage>(
     activeTab === 'cves' && scope.revision != null
-      ? `namespace-cves|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-cves|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listAdvisories(
-        { ...baseParams, namespace: [namespaceName], limit, offset, sort: 'severity', order: 'desc' },
+        { ...baseParams, namespace: [namespaceName], limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const workloads = useLazyData<WorkloadPage>(
     activeTab === 'workloads' && scope.revision != null
-      ? `namespace-workloads|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-workloads|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listWorkloads(
-        { ...baseParams, namespace: [namespaceName], limit, offset, sort: 'critical', order: 'desc' },
+        { ...baseParams, namespace: [namespaceName], limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const images = useLazyData<ImagePage>(
     activeTab === 'images' && scope.revision != null
-      ? `namespace-images|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-images|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listImages(
-        { ...baseParams, namespace: [namespaceName], limit, offset, sort: 'critical', order: 'desc' },
+        { ...baseParams, namespace: [namespaceName], limit, offset, sort: tableSort.field, order: tableSort.order },
         { signal }
       )
   );
 
   const diagnostics = useLazyData<DiagnosticPage>(
     activeTab === 'diagnostics' && scope.revision != null
-      ? `namespace-diagnostics|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}`
+      ? `namespace-diagnostics|${scope.revision}|${namespaceName}|${scope.scopeKey}|${offset}|${limit}|${tableSort.field}|${tableSort.order}`
       : '',
     (signal) =>
       apiClient.listDiagnostics(
@@ -124,8 +134,8 @@ function NamespaceDetailPage() {
           revision: scope.revision || undefined,
           limit,
           offset,
-          sort: 'observedAt',
-          order: 'desc',
+          sort: tableSort.field as 'observedAt' | 'outcome' | 'reason',
+          order: tableSort.order,
         },
         { signal }
       )
@@ -137,29 +147,32 @@ function NamespaceDetailPage() {
     {
       key: 'id',
       header: 'CVE ID',
+      sortKey: 'id',
       render: (row) => (
         <a className={`${styles.link} ${styles.mono}`} href={cveDetailHref(row.id, detailScope)}>
           {row.displayId}
         </a>
       ),
     },
-    { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
+    { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     {
       key: 'cvss',
       header: 'CVSS',
+      sortKey: 'cvss',
       render: (row) => (row.cvss ? `${row.cvss.baseScore.toFixed(1)}${row.cvss.version ? ` (v${row.cvss.version})` : ''}` : EM_DASH),
     },
     { key: 'packages', header: 'Packages', render: (row) => row.packageCount },
     { key: 'fixes', header: 'Fixes', render: (row) => <FixBreakdown fixes={row.fixes} /> },
-    { key: 'images', header: 'Images', render: (row) => row.affectedImages },
-    { key: 'workloads', header: 'Workloads', render: (row) => row.affectedWorkloads },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'images', header: 'Images', sortKey: 'affectedImages', render: (row) => row.affectedImages },
+    { key: 'workloads', header: 'Workloads', sortKey: 'affectedWorkloads', render: (row) => row.affectedWorkloads },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const workloadColumns: Array<DataTableColumn<WorkloadPage['items'][number]>> = [
     {
       key: 'workload',
       header: 'Workload',
+      sortKey: 'name',
       render: (row) => (
         <a className={styles.link} href={workloadDetailHref(row.id, detailScope)}>
           <TargetCell target={row.target} />
@@ -168,16 +181,17 @@ function NamespaceDetailPage() {
     },
     { key: 'containers', header: 'Containers', render: (row) => row.containerCount },
     { key: 'images', header: 'Images', render: (row) => row.imageCount },
-    { key: 'severity', header: 'Severity', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },
-    { key: 'findings', header: 'Matched findings', render: (row) => (row.counts ? row.counts.imageFindings : EM_DASH) },
+    { key: 'severity', header: 'Severity', sortKey: 'critical', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },
+    { key: 'findings', header: 'Matched findings', sortKey: 'findings', render: (row) => (row.counts ? row.counts.imageFindings : EM_DASH) },
     { key: 'association', header: 'Association', render: (row) => row.associationStatus },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const imageColumns: Array<DataTableColumn<ImagePage['items'][number]>> = [
     {
       key: 'digest',
       header: 'Image',
+      sortKey: 'name',
       render: (row) => (
         <a className={`${styles.link} ${styles.mono}`} href={imageDetailHref(row.id, detailScope)} title={row.digest}>
           {shortDigest(row.digest)}
@@ -185,16 +199,17 @@ function NamespaceDetailPage() {
       ),
     },
     { key: 'tags', header: 'Tags', render: (row) => (row.tags.length ? row.tags.join(', ') : EM_DASH) },
-    { key: 'severity', header: 'Severity', render: (row) => <SeveritySummary counts={row.counts.severity} /> },
+    { key: 'severity', header: 'Severity', sortKey: 'critical', render: (row) => <SeveritySummary counts={row.counts.severity} /> },
     { key: 'fixes', header: 'Fixes', render: (row) => <FixBreakdown fixes={row.counts.fixes} /> },
     { key: 'workloads', header: 'Workloads', render: (row) => row.workloadCount },
-    { key: 'scan', header: 'Latest scan', render: (row) => formatDateTime(row.lastScanAt) },
+    { key: 'scan', header: 'Latest scan', sortKey: 'lastScanAt', render: (row) => formatDateTime(row.lastScanAt) },
   ];
 
   const diagnosticColumns: Array<DataTableColumn<DiagnosticPage['items'][number]>> = [
     {
       key: 'outcome',
       header: 'Status',
+      sortKey: 'outcome',
       render: (row) => <a className={styles.link} href={diagnosticDetailHref(row.id, detailScope)}>{row.outcome}</a>,
     },
     {
@@ -213,8 +228,8 @@ function NamespaceDetailPage() {
           <span className={styles.subtle}>Not attributed</span>
         ),
     },
-    { key: 'reason', header: 'Reason code', render: (row) => row.reason },
-    { key: 'observedAt', header: 'Time', render: (row) => formatDateTime(row.observedAt) },
+    { key: 'reason', header: 'Reason code', sortKey: 'reason', render: (row) => row.reason },
+    { key: 'observedAt', header: 'Time', sortKey: 'observedAt', render: (row) => formatDateTime(row.observedAt) },
     { key: 'action', header: 'Next step', render: (row) => row.action ?? EM_DASH },
   ];
 
@@ -261,6 +276,8 @@ function NamespaceDetailPage() {
           columns={cveColumns}
           getRowId={(row) => row.id}
           caption={`CVEs affecting namespace ${namespaceName}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={cves.loading}
           emptyState={<EmptyState title="No CVEs observed" message="No advisories are visible in this namespace for the selected scope." />}
         />
@@ -273,6 +290,8 @@ function NamespaceDetailPage() {
           columns={workloadColumns}
           getRowId={(row) => row.id}
           caption={`Workloads in namespace ${namespaceName}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={workloads.loading}
           emptyState={<EmptyState title="No workloads observed" message="No visible workloads are present in this namespace." />}
         />
@@ -285,6 +304,8 @@ function NamespaceDetailPage() {
           columns={imageColumns}
           getRowId={(row) => row.id}
           caption={`Images used in namespace ${namespaceName}`}
+          sort={tableSort}
+          onSortChange={onSortChange}
           loading={images.loading}
           emptyState={<EmptyState title="No images observed" message="No verified images are visible in this namespace." />}
         />
@@ -296,6 +317,8 @@ function NamespaceDetailPage() {
         columns={diagnosticColumns}
         getRowId={(row) => row.id}
         caption={`Diagnostic records for namespace ${namespaceName}`}
+        sort={tableSort}
+        onSortChange={onSortChange}
         loading={diagnostics.loading}
         emptyState={<EmptyState title="No diagnostics observed" message="No diagnostic records are visible in this namespace." />}
       />

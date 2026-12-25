@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.21 (2026-12-25)
+
+- Add server-backed sorting to every detail-page tab table across CVE, package, image, workload, namespace, control, resource, compliance namespace and evaluation views.
+- Add sortable headers for all backend-supported columns on the main Vulnerabilities tabs.
+- Reset pagination when changing sort order while preserving the selected rows-per-page value.
+
 ## 1.0.20 (2026-12-25)
 
 - Accept Kubernetes-style map-key field paths such as `metadata.labels[pod-security.kubernetes.io/enforce]` in evidence sanitization so valid WCS evidence is no longer unnecessarily withheld.
