@@ -167,7 +167,9 @@ export function useRevisionedData<TSummary, TData>(
         setMeta(null);
       }
       setSummaryLoading(true);
-      setSummaryError(null);
+      // Keep an initializing error visible while the retry is in flight so the
+      // first-sync progress bar does not unmount and flicker between polls.
+      setSummaryError((previous) => (previous?.code === 'initializing' ? previous : null));
     }
     if (dataNeeded) {
       if (!keepPreviousData && resolvedDataIdentityRef.current !== dataIdentity) {
