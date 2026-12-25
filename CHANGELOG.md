@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.22 (2026-12-25)
+
+- Rewrite README and docs/SPEC.md to describe the implemented plugin behavior, configuration, scoring, evidence, API, operations and known limitations.
+- Add fresh UI screenshots to README, docs and plugin metadata for Overview, Vulnerabilities, CVE detail, Package detail, Workload detail, Compliance, Evaluation evidence, and Compliance namespace views.
+- Refresh the in-plugin README to match current navigation, sorting and evidence features.
+
 ## 1.0.21 (2026-12-25)
 
 - Add server-backed sorting to every detail-page tab table across CVE, package, image, workload, namespace, control, resource, compliance namespace and evaluation views.

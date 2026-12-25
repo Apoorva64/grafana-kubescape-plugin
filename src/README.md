@@ -10,8 +10,8 @@ Read-only Grafana app plugin for Kubescape Storage vulnerability and compliance 
 
 ## Features
 
-- **Vulnerabilities**: CVEs, workloads, images, namespaces and diagnostics with dedicated detail pages and inverse views; six severities, CVSS, fix availability, runtime relevance, coverage and diagnostics.
-- **Compliance**: 11-framework / 295-control catalog, equal-weight observed control score, failed evaluations by severity, resources, evidence states and sanitized guidance.
+- **Vulnerabilities**: CVEs, workloads, images, namespaces, diagnostics and package detail pages with inverse views, Grafana breadcrumbs, server-side filtering/sorting/pagination, six severities, CVSS, fix availability, runtime relevance, coverage and diagnostics.
+- **Compliance**: 11-framework / 295-control catalog, equal-weight observed control score, framework cards, controls/resources/evaluations tabs, compliance namespace views, sanitized WCS evidence states, catalog guidance and evaluation evidence details.
 - **Safety**: server-side authorization, read-only Kubernetes RBAC, bounded background reconciliation, immutable in-memory snapshots, scoped content revisions and no raw reports or credentials in the browser.
 
 ## Configure

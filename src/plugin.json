@@ -32,6 +32,18 @@
       {
         "name": "Compliance",
         "path": "img/screenshot-compliance.png"
+      },
+      {
+        "name": "CVE detail",
+        "path": "img/screenshot-cve-detail.png"
+      },
+      {
+        "name": "Workload detail",
+        "path": "img/screenshot-workload-detail.png"
+      },
+      {
+        "name": "Evaluation evidence",
+        "path": "img/screenshot-evaluation-evidence.png"
       }
     ],
     "version": "%VERSION%",
