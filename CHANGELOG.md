@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.19 (2026-12-25)
+
+- Re-enable sanitized WCS evidence collection in the example deployment profiles, provisioned Grafana profile and e2e profile.
+- Enable the `workloadconfigurationscans` get/list rule in the README Helm values by default and update profile guidance.
+
 ## 1.0.18 (2026-12-25)
 
 - Add missing category segments to Grafana breadcrumbs for every detail page: CVEs, Images, Packages and Compliance Namespaces, matching the existing Workloads, Namespaces, Diagnostics, Controls, Resources and Evaluations trails.

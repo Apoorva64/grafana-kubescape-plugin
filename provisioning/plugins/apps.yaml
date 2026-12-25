@@ -24,7 +24,7 @@ apps:
             clusterScoped: true
             unrestricted: true
             operate: true
-        evidenceMode: disabled
+        evidenceMode: sanitized
         sync:
           vmsIntervalSeconds: 60
           vmIntervalSeconds: 120

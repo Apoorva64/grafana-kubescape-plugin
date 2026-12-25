@@ -32,7 +32,7 @@ bindings:
     clusterScoped: false
     unrestricted: false
     operate: false
-evidenceMode: disabled # sanitized or disabled; disabled keeps summaries and catalog guidance only
+evidenceMode: sanitized # sanitized enables WCS rule-path evidence; disabled keeps summaries and catalog guidance only
 sync:
   vmsIntervalSeconds: 60
   vmIntervalSeconds: 120

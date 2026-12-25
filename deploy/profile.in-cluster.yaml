@@ -16,9 +16,8 @@
 # - Replace kubeContextNamespace and the namespace ceiling/bindings below with
 #   the exact namespace and inventory scope approved for your deployment
 #
-# This example disables optional WCS evidence collection (summary-only). If
-# evidenceMode is changed to sanitized, also grant get/list on
-# workloadconfigurationscans in RBAC and keep the WCS rule in deploy/rbac.yaml.
+# This example enables sanitized WCS evidence collection. Keep the get/list
+# rule for workloadconfigurationscans in RBAC (included in deploy/rbac.yaml).
 profileId: security-lab
 clusterId: lab-01
 appId: apoorva64-kubescape-app
@@ -38,7 +37,7 @@ bindings:
     clusterScoped: true
     unrestricted: true
     operate: true
-evidenceMode: disabled # sanitized or disabled; disabled keeps summaries and catalog guidance only
+evidenceMode: sanitized # sanitized enables WCS rule-path evidence; disabled keeps summaries and catalog guidance only
 sync:
   vmsIntervalSeconds: 60
   vmIntervalSeconds: 120
