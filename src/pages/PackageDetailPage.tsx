@@ -373,7 +373,10 @@ function PackageDetailPage() {
   };
 
   return (
-    <PluginPage pageNav={vulnerabilityPageNav(detailScope, title)} renderTitle={() => null}>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, title, [{ label: 'Packages' }])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader

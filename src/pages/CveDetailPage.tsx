@@ -288,7 +288,12 @@ function CveDetailPage() {
   };
 
   return (
-    <PluginPage pageNav={vulnerabilityPageNav(detailScope, title)} renderTitle={() => null}>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, title, [
+        { label: 'CVEs', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'advisories' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader

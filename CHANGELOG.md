@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18 (2026-12-25)
+
+- Add missing category segments to Grafana breadcrumbs for every detail page: CVEs, Images, Packages and Compliance Namespaces, matching the existing Workloads, Namespaces, Diagnostics, Controls, Resources and Evaluations trails.
+
 ## 1.0.17 (2026-12-25)
 
 - Replace the custom breadcrumb component with Grafana's built-in top-bar breadcrumbs driven by `PluginPage.pageNav`.

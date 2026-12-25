@@ -360,7 +360,12 @@ function ImageDetailPage() {
   };
 
   return (
-    <PluginPage pageNav={vulnerabilityPageNav(detailScope, title)} renderTitle={() => null}>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, title, [
+        { label: 'Images', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'images' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader

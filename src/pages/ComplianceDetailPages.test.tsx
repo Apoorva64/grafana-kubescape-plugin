@@ -302,9 +302,13 @@ describe('Compliance detail pages', () => {
     expect(await screen.findByRole('heading', { name: 'Namespace shop' })).toBeInTheDocument();
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(breadcrumb).toHaveTextContent('Compliance');
+    expect(breadcrumb).toHaveTextContent('Namespaces');
     expect(breadcrumb).toHaveTextContent('Namespace shop');
-    expect(breadcrumb).not.toHaveTextContent('Namespaces');
     expect(within(breadcrumb).getByRole('link', { name: 'Compliance' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/compliance?namespace=shop'
+    );
+    expect(within(breadcrumb).getByRole('link', { name: 'Namespaces' })).toHaveAttribute(
       'href',
       '/a/apoorva64-kubescape-app/compliance?namespace=shop'
     );

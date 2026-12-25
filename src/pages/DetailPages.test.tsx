@@ -14,6 +14,7 @@ import {
 } from '../testUtils/fixtures';
 import { installFetchMock } from '../testUtils/mockFetch';
 import CveDetailPage from './CveDetailPage';
+import ImageDetailPage from './ImageDetailPage';
 import NamespaceDetailPage from './NamespaceDetailPage';
 import PackageDetailPage from './PackageDetailPage';
 
@@ -75,10 +76,15 @@ describe('Vulnerability detail pages', () => {
     expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
     const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(breadcrumbs).toHaveTextContent('Vulnerabilities');
+    expect(breadcrumbs).toHaveTextContent('CVEs');
     expect(breadcrumbs).toHaveTextContent('CVE-2024-0001');
     expect(within(breadcrumbs).getByRole('link', { name: 'Vulnerabilities' })).toHaveAttribute(
       'href',
       '/a/apoorva64-kubescape-app/vulnerabilities?namespace=shop'
+    );
+    expect(within(breadcrumbs).getByRole('link', { name: 'CVEs' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/vulnerabilities?namespace=shop&tab=advisories'
     );
     expect(await screen.findByText('Test advisory description.')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
@@ -339,6 +345,10 @@ describe('Vulnerability detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'openssl 1.0' })).toBeInTheDocument();
+    const packageBreadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(packageBreadcrumbs).toHaveTextContent('Vulnerabilities');
+    expect(packageBreadcrumbs).toHaveTextContent('Packages');
+    expect(packageBreadcrumbs).toHaveTextContent('openssl 1.0');
     expect(await screen.findByText('pkg:deb/debian/openssl@1.0')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
 
@@ -353,5 +363,44 @@ describe('Vulnerability detail pages', () => {
     expect(advisoryLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/cves/ADV-1?namespace=shop'));
     const imageLink = await screen.findByRole('link', { name: /img-1/i });
     expect(imageLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/images/img-1?namespace=shop'));
+  });
+
+  test('Image detail includes its Images breadcrumb trail', async () => {
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/images/img-1')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            data: {
+              ...makeImagePage().items[0],
+              platform: 'linux/amd64',
+              digestType: 'sha256',
+              scanId: null,
+              previewTruncated: false,
+            },
+          },
+        };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities/images/img-1?namespace=shop']}>
+        <Routes>
+          <Route path="/vulnerabilities/images/:id" element={<ImageDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: /sha256:/i })).toBeInTheDocument();
+    const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(breadcrumbs).toHaveTextContent('Images');
+    expect(within(breadcrumbs).getByRole('link', { name: 'Images' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/vulnerabilities?namespace=shop&tab=images'
+    );
   });
 });

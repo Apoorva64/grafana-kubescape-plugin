@@ -247,7 +247,9 @@ function ComplianceNamespaceDetailPage() {
 
   return (
     <PluginPage
-      pageNav={compliancePageNav(detailScope, `Namespace ${namespaceName}`)}
+      pageNav={compliancePageNav(detailScope, `Namespace ${namespaceName}`, [
+        { label: 'Namespaces', href: backHref },
+      ])}
       renderTitle={() => null}
     >
       <div className={styles.page}>
