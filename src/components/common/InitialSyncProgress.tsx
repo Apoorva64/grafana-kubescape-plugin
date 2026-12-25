@@ -39,6 +39,7 @@ export function InitialSyncProgress({ onReady }: Props) {
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const onReadyRef = useRef(onReady);
   const lastReadyAttemptRef = useRef(0);
+  const maxPercentRef = useRef(0);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -70,7 +71,16 @@ export function InitialSyncProgress({ onReady }: Props) {
         if (cancelled) {
           return;
         }
-        const next = status.progress ?? null;
+        let next = status.progress ?? null;
+        if (next) {
+          if (next.total > 0) {
+            const candidate = !next.active && next.phase === 'complete' ? 100 : next.percent;
+            maxPercentRef.current = Math.max(maxPercentRef.current, Math.max(0, Math.min(100, candidate)));
+          }
+          if (next.active) {
+            next = { ...next, percent: Math.max(next.percent, maxPercentRef.current) };
+          }
+        }
         setProgress((previous) => {
           if (
             previous &&

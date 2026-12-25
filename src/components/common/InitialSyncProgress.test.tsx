@@ -58,6 +58,30 @@ describe('InitialSyncProgress', () => {
     );
   });
 
+
+  test('does not move the visual percentage backwards when more work is discovered', async () => {
+    let calls = 0;
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/sync')) {
+        calls += 1;
+        if (calls === 1) {
+          return { data: syncStatus(true, 'fetching', 2, 5, 40) };
+        }
+        if (calls === 2) {
+          return { data: syncStatus(true, 'fetching', 2, 20, 10) };
+        }
+        return { data: syncStatus(false, 'complete', 20, 20, 100) };
+      }
+      return { data: {} };
+    });
+
+    render(<InitialSyncProgress />);
+    const progressbar = await screen.findByRole('progressbar', { name: 'First sync progress' });
+    await waitFor(() => expect(progressbar).toHaveAttribute('aria-valuenow', '40'));
+    await waitFor(() => expect(screen.getByText('2 of 20 records processed')).toBeInTheDocument(), { timeout: 3000 });
+    expect(progressbar).toHaveAttribute('aria-valuenow', '40');
+    await waitFor(() => expect(progressbar).toHaveAttribute('aria-valuenow', '100'), { timeout: 4000 });
+  });
   test('falls back to indeterminate progress when sync status is forbidden', async () => {
     const { apiErrorReply } = require('../../testUtils/mockFetch') as typeof import('../../testUtils/mockFetch');
     installFetchMock((_options, url) => {

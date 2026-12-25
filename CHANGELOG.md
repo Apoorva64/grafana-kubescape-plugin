@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.14 (2026-12-25)
+
+- Keep the first-sync progress percentage monotonic when additional work is discovered during initialization, preventing backward jumps.
+
 ## 1.0.13 (2026-12-25)
 
 - Stop polling `/summary` while the first sync is active; rely on `/sync` progress completion to trigger one refresh, preventing progress-bar flicker and redundant summary requests.
