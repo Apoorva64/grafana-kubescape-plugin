@@ -1,6 +1,6 @@
 {
   "name": "apoorva64-kubescape-app",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "scripts": {
     "build": "webpack -c ./.config/webpack/webpack.config.ts --env production",
     "dev": "webpack -w -c ./.config/webpack/webpack.config.ts --env development",
@@ -15,7 +15,7 @@
     "sandbox": "docker compose up --build",
     "sandbox:down": "docker compose down -v"
   },
-  "author": "Kubescape",
+  "author": "apoorva64",
   "license": "Apache-2.0",
   "devDependencies": {
     "@grafana/eslint-config": "^10.0.2",

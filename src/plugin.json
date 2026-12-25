@@ -14,7 +14,7 @@
     ],
     "description": "Read-only Kubescape vulnerability and compliance views for Grafana.",
     "author": {
-      "name": "Kubescape"
+      "name": "apoorva64"
     },
     "logos": {
       "small": "img/logo.svg",

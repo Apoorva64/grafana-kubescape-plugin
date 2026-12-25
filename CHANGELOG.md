@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.25 (2026-12-25)
+
+- Set the plugin author metadata to `apoorva64` in `plugin.json` and `package.json`.
+
 ## 1.0.24 (2026-12-25)
 
 - Remove `KUBESCAPE_SECURITY_PROFILE` and mounted profile-file loading/reload support; deployment profiles are now loaded only from Grafana plugin `jsonData.profile` (or flat `jsonData` profile fields).

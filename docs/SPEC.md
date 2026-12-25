@@ -1,6 +1,6 @@
 # Kubescape Security for Grafana — Implementation Specification
 
-This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.24`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
+This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.25`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
 
 ## Screenshots
 
@@ -356,10 +356,10 @@ Recommended diagnosis:
 ## 10. Verification and reference versions
 
 - Pinned Storage schema base types: Kubescape Storage `v0.0.451`; catalog: regolibrary revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb` (11 frameworks, 295 union controls).
-- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.24`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
+- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.25`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
 - Backend verification: `go test ./pkg/...`, `go vet ./pkg/...`; race tests supported. Coverage includes normalization/counting/fix/CVSS, vulnerability/compliance projections, filtering/sorting/pagination, profile/authorization/scope rejection, mounted-kubeconfig security, bounded decoding/truncation, list pagination/410/loop handling, retry/stale/access-denial paths, snapshot reuse, revision conflicts and sanitized evidence.
 - Frontend verification: `npm run typecheck`, `npm run lint`, `npm run test:ci` (42 tests), production build (`npm run build`) and Playwright E2E (`npm run e2e`) covering app navigation, configuration display-name save, tabs and sort behavior.
-- Live local verification: plugin `1.0.24` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
+- Live local verification: plugin `1.0.25` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
 - Docker Compose sandbox verification: fresh k3s v1.31.1 cluster with Kubescape operator 1.43.0, demo workloads and scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and Grafana plugin health `OK` with state `ready`. Profile provisioning is entirely through Grafana `jsonData.profile`; `KUBESCAPE_SECURITY_PROFILE` and `grafanaNamespace` are removed.
 
 ## 11. Docker Compose sandbox
