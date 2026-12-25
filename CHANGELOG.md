@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.12 (2026-12-25)
+
+- Show a first-sync progress bar during initialization with live record progress and automatic refresh when the first snapshot publishes.
+- Keep the first-sync progress UI mounted while `/summary` retry requests are in flight, preventing flicker during initialization.
+
 ## 1.0.11 (2026-12-23)
 
 - Raise configurable sync scale limits to 100 req/s, burst 200, 16 GET workers and 8 heavy GET workers.
