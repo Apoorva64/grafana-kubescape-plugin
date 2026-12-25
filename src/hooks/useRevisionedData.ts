@@ -78,7 +78,6 @@ export function useRevisionedData<TSummary, TData>(
   const resolvedSummaryIdentityRef = useRef<string | null>(null);
   const resolvedDataIdentityRef = useRef<string | null>(null);
   const prevScopeKeyRef = useRef<string | null>(null);
-  const initPollRef = useRef<{ start: number; attempt: number }>({ start: 0, attempt: 0 });
 
   const summaryIdentity = `${scopeKey}|${summaryKey}`;
   const dataIdentity = `${scopeKey}|${summaryKey}|${dataKey}`;
@@ -205,7 +204,6 @@ export function useRevisionedData<TSummary, TData>(
         setMeta(response.meta);
         setSummary(response.data);
         setSummaryError(null);
-        initPollRef.current = { start: 0, attempt: 0 };
         return true;
       } catch (error) {
         if (cancelled || isAbortError(error)) {
@@ -331,31 +329,6 @@ export function useRevisionedData<TSummary, TData>(
     clearAll,
     triggerConflict,
   ]);
-
-  // Bounded polling while the first snapshot is initializing (max two minutes).
-  useEffect(() => {
-    if (summaryError?.code !== 'initializing' || conflictStopped) {
-      return;
-    }
-    if (typeof document !== 'undefined' && document.hidden) {
-      return;
-    }
-    const info = initPollRef.current;
-    if (!info.start) {
-      info.start = Date.now();
-    }
-    if (Date.now() - info.start > 120_000) {
-      return;
-    }
-    const delay = Math.min(30_000, 2000 * Math.pow(2, info.attempt));
-    info.attempt += 1;
-    const timer = window.setTimeout(() => {
-      if (typeof document === 'undefined' || !document.hidden) {
-        refresh();
-      }
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [summaryError, conflictStopped, refresh]);
 
   const reportConflict = useCallback(() => {
     triggerConflict();

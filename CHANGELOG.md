@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.13 (2026-12-25)
+
+- Stop polling `/summary` while the first sync is active; rely on `/sync` progress completion to trigger one refresh, preventing progress-bar flicker and redundant summary requests.
+- Keep a slower summary retry fallback for users without operator sync-status access.
+
 ## 1.0.12 (2026-12-25)
 
 - Show a first-sync progress bar during initialization with live record progress and automatic refresh when the first snapshot publishes.

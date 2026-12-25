@@ -38,7 +38,7 @@ export function InitialSyncProgress({ onReady }: Props) {
   const styles = useStyles2(getStyles);
   const [progress, setProgress] = useState<SyncProgress | null>(null);
   const onReadyRef = useRef(onReady);
-  const readyNotifiedRef = useRef(false);
+  const lastReadyAttemptRef = useRef(0);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -71,10 +71,31 @@ export function InitialSyncProgress({ onReady }: Props) {
           return;
         }
         const next = status.progress ?? null;
-        setProgress(next);
-        if (next && !next.active && next.phase === 'complete' && !readyNotifiedRef.current) {
-          readyNotifiedRef.current = true;
-          onReadyRef.current?.();
+        setProgress((previous) => {
+          if (
+            previous &&
+            next &&
+            previous.active === next.active &&
+            previous.phase === next.phase &&
+            previous.completed === next.completed &&
+            previous.total === next.total &&
+            previous.percent === next.percent
+          ) {
+            return previous;
+          }
+          if (previous === null && next === null) {
+            return previous;
+          }
+          return next;
+        });
+        if (next && !next.active && next.phase === 'complete') {
+          const now = Date.now();
+          if (now - lastReadyAttemptRef.current >= 2000) {
+            lastReadyAttemptRef.current = now;
+            onReadyRef.current?.();
+          }
+          schedule(2000);
+          return;
         }
         schedule(1000);
       } catch (error) {
@@ -85,6 +106,16 @@ export function InitialSyncProgress({ onReady }: Props) {
         if (apiError && (apiError.status === 403 || apiError.code === 'forbidden')) {
           denied = true;
           setProgress(null);
+          // Viewers cannot read operator sync status. Fall back to a slower
+          // summary retry until the first snapshot becomes readable.
+          const retry = () => {
+            if (cancelled) {
+              return;
+            }
+            onReadyRef.current?.();
+            timer = window.setTimeout(retry, 3000);
+          };
+          retry();
           return;
         }
         schedule(2000);
