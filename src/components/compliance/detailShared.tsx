@@ -1,3 +1,9 @@
+import React from 'react';
+import { css } from '@emotion/css';
+import { GrafanaTheme2 } from '@grafana/data';
+import { useStyles2 } from '@grafana/ui';
+import { EM_DASH } from '../../utils/format';
+import { BreadcrumbItem } from '../common/Breadcrumbs';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
@@ -42,3 +48,49 @@ export function resourceDetailHref(id: string, scope: ComplianceDetailScope = {}
 export function evaluationDetailHref(id: string, scope: ComplianceDetailScope = {}): string {
   return complianceHref(`${ROUTES.Compliance}/evaluations/${encodeURIComponent(id)}`, scope);
 }
+
+export function complianceBreadcrumbs(
+  scope: ComplianceDetailScope,
+  leaf: React.ReactNode,
+  trail: BreadcrumbItem[] = []
+): BreadcrumbItem[] {
+  return [
+    { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
+    { label: 'Compliance', href: complianceBaseHref(scope) },
+    ...trail,
+    { label: leaf },
+  ];
+}
+
+export function complianceNamespaceDetailHref(name: string, scope: ComplianceDetailScope = {}): string {
+  return complianceHref(`${ROUTES.Compliance}/namespaces/${encodeURIComponent(name)}`, scope);
+}
+
+export function ComplianceNamespaceLink({ name, scope }: { name?: string | null; scope: ComplianceDetailScope }) {
+  const styles = useStyles2(getStyles);
+  if (!name) {
+    return <>{EM_DASH}</>;
+  }
+  return (
+    <a className={styles.link} href={complianceNamespaceDetailHref(name, scope)}>
+      {name}
+    </a>
+  );
+}
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  link: css`
+    color: ${theme.colors.primary.text};
+    font-weight: ${theme.typography.fontWeightMedium};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: 2px;
+    }
+  `,
+});

@@ -13,7 +13,10 @@ import { DataPagination } from '../components/common/Pagination';
 import { SeverityBadge } from '../components/common/SeverityBadge';
 import {
   ComplianceDetailScope,
+  ComplianceNamespaceLink,
   complianceBaseHref,
+  complianceBreadcrumbs,
+  complianceHref,
   controlDetailHref,
   resourceDetailHref,
 } from '../components/compliance/detailShared';
@@ -21,12 +24,12 @@ import {
   DetailFact,
   DetailFactGrid,
   DetailSection,
-  NamespaceLink,
   useDetailStyles,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
 import { useComplianceDetailRevision } from '../hooks/useComplianceDetailRevision';
 import { useLazyData } from '../hooks/useLazyData';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatDateTime, resourcesLabel } from '../utils/format';
 
 function evidenceStateMessage(state: Evaluation['evidenceState']): string {
@@ -159,6 +162,9 @@ function EvaluationDetailPage() {
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
+          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
+            { label: 'Evaluations', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'evaluations' }) },
+          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? evaluation.error : null)}
@@ -223,11 +229,12 @@ function EvaluationDetailPage() {
                 </DetailFact>
                 {data.resource.namespace ? (
                   <DetailFact label="Namespace">
-                    <NamespaceLink
+                    <ComplianceNamespaceLink
                       name={data.resource.namespace}
                       scope={{
                         namespace: [data.resource.namespace],
                         kind: scope.kinds.length ? scope.kinds : undefined,
+                        framework: scope.framework || undefined,
                       }}
                     />
                   </DetailFact>

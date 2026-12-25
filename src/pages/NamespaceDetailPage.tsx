@@ -26,14 +26,17 @@ import {
   DetailScope,
   DetailSection,
   cveDetailHref,
+  detailHref,
   diagnosticDetailHref,
   imageDetailHref,
   useDetailStyles,
+  vulnerabilityBreadcrumbs,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
 import { useVulnerabilityDetailRevision } from '../hooks/useVulnerabilityDetailRevision';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, shortDigest } from '../utils/format';
 
 type DetailTab = 'overview' | 'cves' | 'workloads' | 'images' | 'diagnostics';
@@ -304,6 +307,10 @@ function NamespaceDetailPage() {
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
+          backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
+          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, `Namespace ${namespaceName}`, [
+            { label: 'Namespaces', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'namespaces' }) },
+          ])}
           title={`Namespace ${namespaceName}`}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? namespace.error : null)}

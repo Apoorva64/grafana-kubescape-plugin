@@ -13,6 +13,8 @@ import { SeverityBadge } from '../components/common/SeverityBadge';
 import {
   ComplianceDetailScope,
   complianceBaseHref,
+  complianceBreadcrumbs,
+  complianceHref,
   evaluationDetailHref,
   resourceDetailHref,
 } from '../components/compliance/detailShared';
@@ -25,6 +27,7 @@ import {
 } from '../components/vulnerabilities/detailShared';
 import { useComplianceDetailRevision } from '../hooks/useComplianceDetailRevision';
 import { useLazyData } from '../hooks/useLazyData';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, formatPercent, isSafeHttpsUrl, resourcesLabel } from '../utils/format';
 
 type DetailTab = 'overview' | 'evaluations';
@@ -124,6 +127,9 @@ function ControlDetailPage() {
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
+          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
+            { label: 'Controls', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'controls' }) },
+          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

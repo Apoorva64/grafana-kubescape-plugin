@@ -12,7 +12,10 @@ import { DataPagination } from '../components/common/Pagination';
 import { SeverityBadge } from '../components/common/SeverityBadge';
 import {
   ComplianceDetailScope,
+  ComplianceNamespaceLink,
   complianceBaseHref,
+  complianceBreadcrumbs,
+  complianceHref,
   controlDetailHref,
   evaluationDetailHref,
   resourceDetailHref,
@@ -21,13 +24,13 @@ import {
   DetailFact,
   DetailFactGrid,
   DetailSection,
-  NamespaceLink,
   useDetailStyles,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
 import { SeveritySummary } from '../components/vulnerabilities/shared';
 import { useComplianceDetailRevision } from '../hooks/useComplianceDetailRevision';
 import { useLazyData } from '../hooks/useLazyData';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, formatPercent, resourcesLabel } from '../utils/format';
 
 type DetailTab = 'overview' | 'evaluations';
@@ -126,6 +129,9 @@ function ResourceDetailPage() {
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
+          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
+            { label: 'Resources', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'resources' }) },
+          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}
@@ -176,11 +182,12 @@ function ResourceDetailPage() {
                     <DetailFact label="Kind">{detailData.target.kind}</DetailFact>
                     <DetailFact label="Namespace">
                       {detailData.target.namespace ? (
-                        <NamespaceLink
+                        <ComplianceNamespaceLink
                           name={detailData.target.namespace}
                           scope={{
                             namespace: [detailData.target.namespace],
                             kind: scope.kinds.length ? scope.kinds : undefined,
+                            framework: scope.framework || undefined,
                           }}
                         />
                       ) : (

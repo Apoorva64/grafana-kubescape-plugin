@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.16 (2026-12-25)
+
+- Add breadcrumb navigation across Overview, Vulnerabilities, Compliance and all detail views.
+- Add a dedicated Compliance namespace detail page with Overview, Controls, Resources and Evaluations tabs; Compliance namespace links now stay within Compliance instead of opening Vulnerability namespace views.
+- Preserve scope query parameters and add parent-section links in detail breadcrumbs and back links.
+
 ## 1.0.15 (2026-12-25)
 
 - Add dedicated package detail view with package metadata, severity/fix summary and CVEs, Images, Workloads, Findings and Exposures tabs.

@@ -71,6 +71,7 @@ describe('Vulnerability detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Vulnerabilities');
     expect(await screen.findByText('Test advisory description.')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Packages' })).toBeInTheDocument();

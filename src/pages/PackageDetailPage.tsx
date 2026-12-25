@@ -26,13 +26,16 @@ import {
   DetailSection,
   NamespaceLink,
   cveDetailHref,
+  detailHref,
   imageDetailHref,
   useDetailStyles,
+  vulnerabilityBreadcrumbs,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
 import { useVulnerabilityDetailRevision } from '../hooks/useVulnerabilityDetailRevision';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatBoolean, formatDateTime, shortDigest } from '../utils/format';
 
 type DetailTab = 'overview' | 'cves' | 'images' | 'workloads' | 'findings' | 'exposures';
@@ -374,6 +377,8 @@ function PackageDetailPage() {
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
+          backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
+          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title)}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

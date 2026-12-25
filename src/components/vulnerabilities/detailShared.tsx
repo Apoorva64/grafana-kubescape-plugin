@@ -7,6 +7,7 @@ import { EM_DASH } from '../../utils/format';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 import { StatusBanner } from '../common/StatusBanner';
+import { BreadcrumbItem, Breadcrumbs } from '../common/Breadcrumbs';
 
 export type DetailScope = {
   namespace?: string[];
@@ -50,6 +51,19 @@ export function packageDetailHref(id: string, scope: DetailScope = {}): string {
   return detailHref(`${ROUTES.Vulnerabilities}/packages/${encodeURIComponent(id)}`, scope);
 }
 
+export function vulnerabilityBreadcrumbs(
+  scope: DetailScope,
+  leaf: React.ReactNode,
+  trail: BreadcrumbItem[] = []
+): BreadcrumbItem[] {
+  return [
+    { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
+    { label: 'Vulnerabilities', href: detailHref(ROUTES.Vulnerabilities, scope) },
+    ...trail,
+    { label: leaf },
+  ];
+}
+
 export function NamespaceLink({ name, scope }: { name?: string | null; scope: DetailScope }) {
   const styles = useStyles2(getStyles);
   if (!name) {
@@ -65,6 +79,7 @@ export function NamespaceLink({ name, scope }: { name?: string | null; scope: De
 type HeaderProps = {
   backLabel?: string;
   backHref?: string;
+  breadcrumbs?: BreadcrumbItem[];
   title: React.ReactNode;
   badges?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -77,6 +92,7 @@ type HeaderProps = {
 export function VulnerabilityDetailHeader({
   backLabel = 'Back to Vulnerabilities',
   backHref = prefixRoute(ROUTES.Vulnerabilities),
+  breadcrumbs,
   title,
   badges,
   subtitle,
@@ -88,6 +104,7 @@ export function VulnerabilityDetailHeader({
   const styles = useStyles2(getStyles);
   return (
     <>
+      {breadcrumbs && breadcrumbs.length > 0 ? <Breadcrumbs items={breadcrumbs} /> : null}
       <div className={styles.topRow}>
         <a className={styles.backLink} href={backHref}>
           <span aria-hidden="true">←</span> {backLabel}

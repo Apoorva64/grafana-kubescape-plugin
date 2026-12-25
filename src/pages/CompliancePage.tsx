@@ -23,6 +23,7 @@ import {
 import { ComplianceOverview } from '../components/compliance/ComplianceOverview';
 import { FrameworkCards } from '../components/compliance/FrameworkCards';
 import {
+  ComplianceNamespaceLink,
   controlDetailHref,
   evaluationDetailHref,
   resourceDetailHref,
@@ -31,17 +32,19 @@ import { DataTable, DataTableColumn, SortState } from '../components/common/Data
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
+import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { DataPagination } from '../components/common/Pagination';
 import { DebouncedSearch, ScopeBar } from '../components/common/ScopeBar';
 import { getSelectStyles } from '../components/common/selectStyles';
 import { SeverityBadge } from '../components/common/SeverityBadge';
 import { StatusBanner } from '../components/common/StatusBanner';
-import { NamespaceLink } from '../components/vulnerabilities/detailShared';
 import { SeveritySummary } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useLazyData } from '../hooks/useLazyData';
 import { useRevisionedData } from '../hooks/useRevisionedData';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatDateTime, formatPercent, resourcesLabel } from '../utils/format';
+import { prefixRoute } from '../utils/utils.routing';
 import {
   compactParams,
   keyFromParams,
@@ -379,9 +382,13 @@ function CompliancePage() {
       header: 'Namespace',
       render: (row) =>
         row.target.namespace ? (
-          <NamespaceLink
+          <ComplianceNamespaceLink
             name={row.target.namespace}
-            scope={{ namespace: [row.target.namespace], kind: kinds.length ? kinds : undefined }}
+            scope={{
+              namespace: [row.target.namespace],
+              kind: kinds.length ? kinds : undefined,
+              framework: framework || undefined,
+            }}
           />
         ) : (
           'Cluster-scoped'
@@ -471,9 +478,13 @@ function CompliancePage() {
       header: 'Namespace',
       render: (row) =>
         row.resource.namespace ? (
-          <NamespaceLink
+          <ComplianceNamespaceLink
             name={row.resource.namespace}
-            scope={{ namespace: [row.resource.namespace], kind: kinds.length ? kinds : undefined }}
+            scope={{
+              namespace: [row.resource.namespace],
+              kind: kinds.length ? kinds : undefined,
+              framework: framework || undefined,
+            }}
           />
         ) : (
           'Cluster-scoped'
@@ -519,6 +530,12 @@ function CompliancePage() {
     <PluginPage>
       <div className={styles.page}>
         <AppNav current="compliance" />
+        <Breadcrumbs
+          items={[
+            { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
+            { label: 'Compliance' },
+          ]}
+        />
         <StatusBanner
           meta={meta}
           error={summaryError || (!meta ? dataError : null)}

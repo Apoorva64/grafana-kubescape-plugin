@@ -15,6 +15,7 @@ import { installFetchMock, MockFetchOptions } from '../testUtils/mockFetch';
 import ControlDetailPage from './ControlDetailPage';
 import EvaluationDetailPage from './EvaluationDetailPage';
 import ResourceDetailPage from './ResourceDetailPage';
+import ComplianceNamespaceDetailPage from './ComplianceNamespaceDetailPage';
 
 jest.mock('@grafana/runtime', () => {
   const actual = jest.requireActual('@grafana/runtime');
@@ -150,6 +151,11 @@ describe('Compliance detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Deployment shop/frontend' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'shop' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/compliance/namespaces/shop?namespace=shop'
+    );
     expect(await screen.findByRole('link', { name: 'Service shop/frontend-svc' })).toHaveAttribute(
       'href',
       '/a/apoorva64-kubescape-app/compliance/resources/res-2?namespace=shop'
@@ -253,5 +259,47 @@ describe('Compliance detail pages', () => {
       .find((url) => url.pathname.endsWith('/v1/compliance/evaluations/eval-1/evidence'));
     expect(evidenceUrl?.searchParams.get('revision')).toBe('comp-1');
     expect(evidenceUrl?.searchParams.get('namespace')).toBe('shop');
+  });
+
+  test('Compliance namespace detail stays in compliance and shows breadcrumbs and tabs', async () => {
+    const mock = installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/compliance/summary')) {
+        return { data: makeComplianceSummaryResponse(makeComplianceSummary(), complianceMeta()) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/controls')) {
+        return { data: makeControlPage(complianceMeta()) };
+      }
+      if (url.pathname.endsWith('/v1/compliance/resources')) {
+        return { data: { meta: complianceMeta(), total: 0, limit: 50, offset: 0, items: [] } };
+      }
+      if (url.pathname.endsWith('/v1/compliance/evaluations')) {
+        return { data: makeEvaluationPage(complianceMeta()) };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/compliance/namespaces/shop?namespace=shop']}>
+        <Routes>
+          <Route path="/compliance/namespaces/:name" element={<ComplianceNamespaceDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Namespace shop' })).toBeInTheDocument();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb).toHaveTextContent('Compliance');
+    expect(breadcrumb).toHaveTextContent('Namespace shop');
+    expect(screen.getByRole('tab', { name: 'Controls' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Controls' }));
+    const controlLink = await screen.findByRole('link', { name: 'C-0057' });
+    expect(controlLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('/a/apoorva64-kubescape-app/compliance/controls/C-0057?namespace=shop')
+    );
+    const controlCall = parsedCalls(mock)
+      .map((call) => call.url)
+      .find((url) => url.pathname.endsWith('/v1/compliance/controls'));
+    expect(controlCall?.searchParams.get('namespace')).toBe('shop');
   });
 });

@@ -12,9 +12,9 @@ const FRAMEWORK_ID = /^[A-Za-z0-9_-][A-Za-z0-9._~-]*$/;
  * Inventory selectors and the selected framework are preserved across child
  * requests so the detail view uses the same revision as the parent table.
  */
-export function useComplianceDetailRevision() {
+export function useComplianceDetailRevision(forcedNamespaces?: string[]) {
   const [searchParams] = useSearchParams();
-  const namespaces = parseListParam(searchParams, 'namespace', 50);
+  const namespaces = forcedNamespaces ?? parseListParam(searchParams, 'namespace', 50);
   const kinds = parseListParam(searchParams, 'kind', 50);
   const rawFramework = parseStringParam(searchParams, 'framework', { maxLength: 256 });
   const framework = FRAMEWORK_ID.test(rawFramework) ? rawFramework : '';

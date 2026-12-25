@@ -14,6 +14,7 @@ const VulnerabilitiesPage = React.lazy(() => import('../../pages/Vulnerabilities
 const ControlDetailPage = React.lazy(() => import('../../pages/ControlDetailPage'));
 const ResourceDetailPage = React.lazy(() => import('../../pages/ResourceDetailPage'));
 const EvaluationDetailPage = React.lazy(() => import('../../pages/EvaluationDetailPage'));
+const ComplianceNamespaceDetailPage = React.lazy(() => import('../../pages/ComplianceNamespaceDetailPage'));
 const CompliancePage = React.lazy(() => import('../../pages/CompliancePage'));
 
 function App(props: AppRootProps) {
@@ -32,6 +33,7 @@ function App(props: AppRootProps) {
         <Route path={`${ROUTES.Compliance}/controls/:id`} element={<ControlDetailPage />} />
         <Route path={`${ROUTES.Compliance}/resources/:id`} element={<ResourceDetailPage />} />
         <Route path={`${ROUTES.Compliance}/evaluations/:id`} element={<EvaluationDetailPage />} />
+        <Route path={`${ROUTES.Compliance}/namespaces/:name`} element={<ComplianceNamespaceDetailPage />} />
         {/* Default page (including the app root) renders Overview. */}
         <Route path="*" element={<OverviewPage />} />
       </Routes>

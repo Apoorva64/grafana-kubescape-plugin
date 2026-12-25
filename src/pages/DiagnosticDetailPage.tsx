@@ -13,12 +13,15 @@ import {
   DetailScope,
   DetailSection,
   NamespaceLink,
+  detailHref,
   useDetailStyles,
+  vulnerabilityBreadcrumbs,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
 import { useVulnerabilityDetailRevision } from '../hooks/useVulnerabilityDetailRevision';
+import { ROUTES } from '../constants';
 import { EM_DASH, formatDateTime, resourcesLabel } from '../utils/format';
 
 async function findDiagnostic(
@@ -77,6 +80,10 @@ function DiagnosticDetailPage() {
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
+          backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
+          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title, [
+            { label: 'Diagnostics', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'diagnostics' }) },
+          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? diagnostic.error : null)}
