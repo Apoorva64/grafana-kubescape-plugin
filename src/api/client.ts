@@ -20,6 +20,7 @@ import {
   ImageDetailResponse,
   ImagePage,
   NamespacePage,
+  PackageDetailResponse,
   PackageVariantPage,
   PageParams,
   QueryParams,
@@ -494,6 +495,19 @@ export class KubescapeApiClient {
     options?: RequestOptions
   ): Promise<AdvisoryDetailResponse> {
     return this.get(`/vulnerabilities/cves/${encodeId(id)}`, params as QueryParams, options);
+  }
+
+  getPackage(
+    id: Id,
+    params: FindingFilters & {
+      revision?: Token;
+      imageId?: Id;
+      workloadId?: Id;
+      advisoryId?: Id;
+    } = {},
+    options?: RequestOptions
+  ): Promise<PackageDetailResponse> {
+    return this.get(`/vulnerabilities/packages/${encodeId(id)}`, params as QueryParams, options);
   }
 
   listAdvisoryPackages(

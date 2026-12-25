@@ -210,6 +210,12 @@ export type PackageVariant = {
   severity: Severity;
 };
 
+export type PackageDetail = {
+  package: Package;
+  counts: FindingCounts;
+  lastScanAt: string | null;
+};
+
 export type Target = {
   id: Id;
   kind: string;
@@ -509,6 +515,7 @@ export type SyncAccepted = {
 export type VulnerabilitySummaryResponse = DataResponse<VulnerabilitySummary>;
 export type AdvisoryPage = Page<Advisory>;
 export type AdvisoryDetailResponse = DataResponse<AdvisoryDetail>;
+export type PackageDetailResponse = DataResponse<PackageDetail>;
 export type PackageVariantPage = Page<PackageVariant>;
 export type ImagePage = Page<Image>;
 export type ImageDetailResponse = DataResponse<ImageDetail>;

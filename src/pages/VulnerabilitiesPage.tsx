@@ -36,6 +36,7 @@ import { StatusBanner } from '../components/common/StatusBanner';
 import { getSeverityColor } from '../components/common/severity';
 import { VulnerabilityStatsCard } from '../components/vulnerabilities/VulnerabilityStatsCard';
 import {
+  NamespaceLink,
   cveDetailHref,
   diagnosticDetailHref,
   imageDetailHref,
@@ -486,7 +487,7 @@ function VulnerabilitiesPage() {
     {
       key: 'namespace',
       header: 'Namespace',
-      render: (row) => row.target.namespace ?? EM_DASH,
+      render: (row) => <NamespaceLink name={row.target.namespace} scope={detailScope} />,
     },
     {
       key: 'containers',
@@ -664,7 +665,13 @@ function VulnerabilitiesPage() {
       render: (row) =>
         row.target ? (
           <div>
-            <TargetCell target={row.target} />
+            {row.target.id ? (
+              <a className={styles.link} href={workloadDetailHref(row.target.id, detailScope)}>
+                <TargetCell target={row.target} />
+              </a>
+            ) : (
+              <TargetCell target={row.target} />
+            )}
             {row.containerName ? <div className={styles.subtle}>Container: {row.containerName}</div> : null}
           </div>
         ) : (

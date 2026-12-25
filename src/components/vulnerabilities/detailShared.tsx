@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
 import { Meta } from '../../api/types';
+import { EM_DASH } from '../../utils/format';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 import { StatusBanner } from '../common/StatusBanner';
@@ -43,6 +44,22 @@ export function namespaceDetailHref(name: string, scope: DetailScope = {}): stri
 
 export function diagnosticDetailHref(id: string, scope: DetailScope = {}): string {
   return detailHref(`${ROUTES.Vulnerabilities}/diagnostics/${encodeURIComponent(id)}`, scope);
+}
+
+export function packageDetailHref(id: string, scope: DetailScope = {}): string {
+  return detailHref(`${ROUTES.Vulnerabilities}/packages/${encodeURIComponent(id)}`, scope);
+}
+
+export function NamespaceLink({ name, scope }: { name?: string | null; scope: DetailScope }) {
+  const styles = useStyles2(getStyles);
+  if (!name) {
+    return <>{EM_DASH}</>;
+  }
+  return (
+    <a className={styles.link} href={namespaceDetailHref(name, scope)}>
+      {name}
+    </a>
+  );
 }
 
 type HeaderProps = {

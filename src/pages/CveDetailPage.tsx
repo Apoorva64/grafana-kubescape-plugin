@@ -23,8 +23,10 @@ import {
   DetailFactGrid,
   DetailSection,
   DetailScope,
+  NamespaceLink,
   imageDetailHref,
   namespaceDetailHref,
+  packageDetailHref,
   useDetailStyles,
   VulnerabilityDetailHeader,
   workloadDetailHref,
@@ -122,7 +124,11 @@ function CveDetailPage() {
   const freshness = scope.meta ? `Freshness: ${scope.meta.scanAge}` : '';
 
   const packageColumns: Array<DataTableColumn<PackageVariantPage['items'][number]>> = [
-    { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },
+    {
+      key: 'package',
+      header: 'Package',
+      render: (row) => <PackageCell pkg={row.package} href={packageDetailHref(row.package.id, detailScope)} />,
+    },
     { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     { key: 'images', header: 'Affected images', render: (row) => row.affectedImages },
     { key: 'workloads', header: 'Affected workloads', render: (row) => row.affectedWorkloads },
@@ -167,7 +173,11 @@ function CveDetailPage() {
         </a>
       ),
     },
-    { key: 'namespace', header: 'Namespace', render: (row) => row.target.namespace ?? EM_DASH },
+    {
+      key: 'namespace',
+      header: 'Namespace',
+      render: (row) => <NamespaceLink name={row.target.namespace} scope={detailScope} />,
+    },
     { key: 'containers', header: 'Containers', render: (row) => row.containerCount },
     { key: 'images', header: 'Images', render: (row) => row.imageCount },
     { key: 'severity', header: 'Severity', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },

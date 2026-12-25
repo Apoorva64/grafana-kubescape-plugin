@@ -25,8 +25,10 @@ import {
   DetailFactGrid,
   DetailScope,
   DetailSection,
+  NamespaceLink,
   cveDetailHref,
   imageDetailHref,
+  packageDetailHref,
   useDetailStyles,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
@@ -197,7 +199,11 @@ function WorkloadDetailPage() {
       header: 'CVE / advisory',
       render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
     },
-    { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },
+    {
+      key: 'package',
+      header: 'Package',
+      render: (row) => <PackageCell pkg={row.package} href={packageDetailHref(row.package.id, detailScope)} />,
+    },
     { key: 'severity', header: 'Severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     {
       key: 'fix',
@@ -342,7 +348,11 @@ function WorkloadDetailPage() {
           subtitle={
             <>
               <span>{detailData?.target.kind ?? 'Workload'} details</span>
-              {detailData?.target.namespace ? <span>Namespace: {detailData.target.namespace}</span> : null}
+              {detailData?.target.namespace ? (
+                <span>
+                  Namespace: <NamespaceLink name={detailData.target.namespace} scope={detailScope} />
+                </span>
+              ) : null}
               {scope.meta ? <span>Freshness: {scope.meta.scanAge}</span> : null}
             </>
           }
@@ -382,6 +392,11 @@ function WorkloadDetailPage() {
                 <DetailSection title="Workload summary">
                   <DetailFactGrid>
                     <DetailFact label="Target">{resourcesLabel(detailData.target.kind, detailData.target.namespace, detailData.target.name)}</DetailFact>
+                    {detailData.target.namespace ? (
+                      <DetailFact label="Namespace">
+                        <NamespaceLink name={detailData.target.namespace} scope={detailScope} />
+                      </DetailFact>
+                    ) : null}
                     <DetailFact label="API version">
                       {detailData.target.apiGroup ? `${detailData.target.apiGroup}/` : ''}
                       {detailData.target.apiVersion ?? EM_DASH}

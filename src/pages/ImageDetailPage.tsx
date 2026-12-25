@@ -24,8 +24,10 @@ import {
   DetailFactGrid,
   DetailScope,
   DetailSection,
+  NamespaceLink,
   cveDetailHref,
   namespaceDetailHref,
+  packageDetailHref,
   useDetailStyles,
   VulnerabilityDetailHeader,
   workloadDetailHref,
@@ -169,7 +171,11 @@ function ImageDetailPage() {
         </a>
       ),
     },
-    { key: 'namespace', header: 'Namespace', render: (row) => row.target.namespace ?? EM_DASH },
+    {
+      key: 'namespace',
+      header: 'Namespace',
+      render: (row) => <NamespaceLink name={row.target.namespace} scope={detailScope} />,
+    },
     { key: 'containers', header: 'Containers', render: (row) => row.containerCount },
     { key: 'images', header: 'Images', render: (row) => row.imageCount },
     { key: 'severity', header: 'Severity', render: (row) => <SeveritySummary counts={row.counts?.severity} /> },
@@ -184,7 +190,11 @@ function ImageDetailPage() {
       header: 'CVE / advisory',
       render: (row) => <a className={styles.link} href={cveDetailHref(row.advisoryId, detailScope)}>{row.advisoryLabel}</a>,
     },
-    { key: 'package', header: 'Package', render: (row) => <PackageCell pkg={row.package} /> },
+    {
+      key: 'package',
+      header: 'Package',
+      render: (row) => <PackageCell pkg={row.package} href={packageDetailHref(row.package.id, detailScope)} />,
+    },
     { key: 'severity', header: 'Severity', sortKey: 'severity', render: (row) => <SeverityBadge severity={row.severity} /> },
     {
       key: 'fix',
@@ -207,6 +217,7 @@ function ImageDetailPage() {
         </a>
       ),
     },
+    { key: 'namespace', header: 'Namespace', render: (row) => <NamespaceLink name={row.workload.namespace} scope={detailScope} /> },
     { key: 'container', header: 'Container', render: (row) => row.containerName },
     {
       key: 'advisory',

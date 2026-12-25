@@ -558,3 +558,41 @@ func namesOf(spans []sdktrace.ReadOnlySpan) []string {
 	}
 	return names
 }
+
+func TestAPIPackageDetailRoute(t *testing.T) {
+	f := newAPIFixture(t)
+	rec := f.do(t, http.MethodGet, "/v1/vulnerabilities/findings", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("findings status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var findings struct {
+		Items []struct {
+			Package struct {
+				ID string `json:"id"`
+			} `json:"package"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &findings); err != nil || len(findings.Items) == 0 || findings.Items[0].Package.ID == "" {
+		t.Fatalf("findings fixture: %v %s", err, rec.Body.String())
+	}
+	packageID := findings.Items[0].Package.ID
+	rec = f.do(t, http.MethodGet, "/v1/vulnerabilities/packages/"+packageID, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("package detail status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var detail struct {
+		Data struct {
+			Package struct {
+				ID string `json:"id"`
+			} `json:"package"`
+			Counts map[string]any `json:"counts"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &detail); err != nil || detail.Data.Package.ID != packageID || detail.Data.Counts == nil {
+		t.Fatalf("package detail shape: %v %s", err, rec.Body.String())
+	}
+	rec = f.do(t, http.MethodGet, "/v1/vulnerabilities/packages/pkg_missing", "")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing package status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}

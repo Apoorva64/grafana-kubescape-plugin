@@ -21,6 +21,7 @@ import {
   DetailFact,
   DetailFactGrid,
   DetailSection,
+  NamespaceLink,
   useDetailStyles,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
@@ -220,6 +221,17 @@ function EvaluationDetailPage() {
                     resourcesLabel(data.resource.kind, data.resource.namespace, data.resource.name)
                   )}
                 </DetailFact>
+                {data.resource.namespace ? (
+                  <DetailFact label="Namespace">
+                    <NamespaceLink
+                      name={data.resource.namespace}
+                      scope={{
+                        namespace: [data.resource.namespace],
+                        kind: scope.kinds.length ? scope.kinds : undefined,
+                      }}
+                    />
+                  </DetailFact>
+                ) : null}
                 <DetailFact label="Status">{data.status}</DetailFact>
                 <DetailFact label="Severity">
                   <SeverityBadge severity={data.severity} />

@@ -293,6 +293,46 @@ paths:
       - $ref: '#/components/parameters/imageId'
       - $ref: '#/components/parameters/workloadId'
       - $ref: '#/components/parameters/packageId'
+  /vulnerabilities/packages/{id}:
+    get:
+      tags:
+      - Vulnerabilities
+      operationId: getPackage
+      summary: Read bounded package metadata and scoped finding summary
+      x-required-action: read
+      responses:
+        '200':
+          description: Read bounded package metadata and scoped finding summary
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDetailResponse'
+        '409':
+          $ref: '#/components/responses/RevisionChanged'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/namespace'
+      - $ref: '#/components/parameters/kind'
+      - $ref: '#/components/parameters/revision'
+      - $ref: '#/components/parameters/severity'
+      - $ref: '#/components/parameters/fixable'
+      - $ref: '#/components/parameters/inUse'
+      - $ref: '#/components/parameters/search'
+      - $ref: '#/components/parameters/imageId'
+      - $ref: '#/components/parameters/workloadId'
+      - $ref: '#/components/parameters/advisoryId'
   /vulnerabilities/cves/{id}/packages:
     get:
       tags:
@@ -2436,6 +2476,23 @@ components:
             minLength: 1
             maxLength: 2048
           - type: 'null'
+    PackageDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - package
+      - counts
+      - lastScanAt
+      properties:
+        package:
+          $ref: '#/components/schemas/Package'
+        counts:
+          $ref: '#/components/schemas/FindingCounts'
+        lastScanAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
     PackageVariant:
       type: object
       additionalProperties: false
@@ -3809,6 +3866,17 @@ components:
           $ref: '#/components/schemas/Meta'
         data:
           $ref: '#/components/schemas/AdvisoryDetail'
+    PackageDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - meta
+      - data
+      properties:
+        meta:
+          $ref: '#/components/schemas/Meta'
+        data:
+          $ref: '#/components/schemas/PackageDetail'
     PackageVariantPage:
       type: object
       additionalProperties: false

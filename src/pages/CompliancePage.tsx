@@ -36,6 +36,7 @@ import { DebouncedSearch, ScopeBar } from '../components/common/ScopeBar';
 import { getSelectStyles } from '../components/common/selectStyles';
 import { SeverityBadge } from '../components/common/SeverityBadge';
 import { StatusBanner } from '../components/common/StatusBanner';
+import { NamespaceLink } from '../components/vulnerabilities/detailShared';
 import { SeveritySummary } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useLazyData } from '../hooks/useLazyData';
@@ -376,7 +377,15 @@ function CompliancePage() {
     {
       key: 'namespace',
       header: 'Namespace',
-      render: (row) => row.target.namespace ?? 'Cluster-scoped',
+      render: (row) =>
+        row.target.namespace ? (
+          <NamespaceLink
+            name={row.target.namespace}
+            scope={{ namespace: [row.target.namespace], kind: kinds.length ? kinds : undefined }}
+          />
+        ) : (
+          'Cluster-scoped'
+        ),
     },
     {
       key: 'name',
@@ -455,6 +464,19 @@ function CompliancePage() {
           </a>
         ) : (
           resourcesLabel(row.resource.kind, row.resource.namespace, row.resource.name)
+        ),
+    },
+    {
+      key: 'namespace',
+      header: 'Namespace',
+      render: (row) =>
+        row.resource.namespace ? (
+          <NamespaceLink
+            name={row.resource.namespace}
+            scope={{ namespace: [row.resource.namespace], kind: kinds.length ? kinds : undefined }}
+          />
+        ) : (
+          'Cluster-scoped'
         ),
     },
     { key: 'status', header: 'Status', sortKey: 'status', render: (row) => row.status },

@@ -89,14 +89,23 @@ export function TargetCell({ target }: { target: Target }) {
   );
 }
 
-export function PackageCell({ pkg }: { pkg: Package }) {
+export function PackageCell({ pkg, href }: { pkg: Package; href?: string }) {
+  const styles = useStyles2(getStyles);
   const version = pkg.installedVersion ?? EM_DASH;
   const type = pkg.packageType ? ` (${pkg.packageType})` : '';
-  return (
+  const content = (
     <span>
       <span className={stylesStrong}>{pkg.name}</span> {version}
       {type}
     </span>
+  );
+  if (!href) {
+    return content;
+  }
+  return (
+    <a className={styles.packageLink} href={href}>
+      {content}
+    </a>
   );
 }
 
@@ -186,5 +195,18 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
   muted: css`
     color: ${theme.colors.text.secondary};
+  `,
+  packageLink: css`
+    color: ${theme.colors.primary.text};
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${theme.colors.primary.main};
+      outline-offset: 2px;
+    }
   `,
 });

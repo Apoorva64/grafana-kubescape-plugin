@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.15 (2026-12-25)
+
+- Add dedicated package detail view with package metadata, severity/fix summary and CVEs, Images, Workloads, Findings and Exposures tabs.
+- Add clickable package links from CVE package variants and findings tables.
+- Add missing namespace links across workload, resource, exposure, diagnostic and evaluation views; link diagnostic targets to workloads.
+
 ## 1.0.14 (2026-12-25)
 
 - Keep the first-sync progress percentage monotonic when additional work is discovered during initialization, preventing backward jumps.

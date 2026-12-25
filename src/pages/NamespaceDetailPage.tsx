@@ -198,7 +198,17 @@ function NamespaceDetailPage() {
       key: 'target',
       header: 'Target',
       render: (row) =>
-        row.target ? <TargetCell target={row.target} /> : <span className={styles.subtle}>Not attributed</span>,
+        row.target ? (
+          row.target.id ? (
+            <a className={styles.link} href={workloadDetailHref(row.target.id, detailScope)}>
+              <TargetCell target={row.target} />
+            </a>
+          ) : (
+            <TargetCell target={row.target} />
+          )
+        ) : (
+          <span className={styles.subtle}>Not attributed</span>
+        ),
     },
     { key: 'reason', header: 'Reason code', render: (row) => row.reason },
     { key: 'observedAt', header: 'Time', render: (row) => formatDateTime(row.observedAt) },

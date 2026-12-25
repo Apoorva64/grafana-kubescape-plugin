@@ -21,6 +21,7 @@ import {
   DetailFact,
   DetailFactGrid,
   DetailSection,
+  NamespaceLink,
   useDetailStyles,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
@@ -173,7 +174,19 @@ function ResourceDetailPage() {
                 <DetailSection title="Resource summary">
                   <DetailFactGrid>
                     <DetailFact label="Kind">{detailData.target.kind}</DetailFact>
-                    <DetailFact label="Namespace">{detailData.target.namespace ?? 'Cluster-scoped'}</DetailFact>
+                    <DetailFact label="Namespace">
+                      {detailData.target.namespace ? (
+                        <NamespaceLink
+                          name={detailData.target.namespace}
+                          scope={{
+                            namespace: [detailData.target.namespace],
+                            kind: scope.kinds.length ? scope.kinds : undefined,
+                          }}
+                        />
+                      ) : (
+                        'Cluster-scoped'
+                      )}
+                    </DetailFact>
                     <DetailFact label="Name">{detailData.target.name}</DetailFact>
                     <DetailFact label="API group / version">
                       {detailData.target.apiGroup ?? EM_DASH} / {detailData.target.apiVersion ?? EM_DASH}

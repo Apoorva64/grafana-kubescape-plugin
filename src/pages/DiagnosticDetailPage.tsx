@@ -12,6 +12,7 @@ import {
   DetailFactGrid,
   DetailScope,
   DetailSection,
+  NamespaceLink,
   useDetailStyles,
   VulnerabilityDetailHeader,
   workloadDetailHref,
@@ -123,6 +124,11 @@ function DiagnosticDetailPage() {
                   'Not attributed'
                 )}
               </DetailFact>
+              {data.target?.namespace ? (
+                <DetailFact label="Namespace">
+                  <NamespaceLink name={data.target.namespace} scope={detailScope} />
+                </DetailFact>
+              ) : null}
               <DetailFact label="Next step">{data.action ?? EM_DASH}</DetailFact>
               <DetailFact label="Record ID">
                 <span className={styles.mono}>{data.id}</span>

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
   makeAdvisory,
+  makeAdvisoryPage,
   makeChoicePage,
   makeImagePage,
   makeMeta,
@@ -14,6 +15,7 @@ import {
 import { installFetchMock } from '../testUtils/mockFetch';
 import CveDetailPage from './CveDetailPage';
 import NamespaceDetailPage from './NamespaceDetailPage';
+import PackageDetailPage from './PackageDetailPage';
 
 jest.mock('@grafana/runtime', () => {
   const actual = jest.requireActual('@grafana/runtime');
@@ -177,5 +179,170 @@ describe('Vulnerability detail pages', () => {
       expect.stringContaining('/a/apoorva64-kubescape-app/vulnerabilities/workloads/wl-1')
     );
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Images' })).toBeInTheDocument());
+  });
+
+  test('CVE detail links packages and workload namespaces', async () => {
+    const advisory = makeAdvisory({ id: 'ADV-1', displayId: 'CVE-2024-0001' });
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            data: {
+              ...advisory,
+              description: null,
+              references: [],
+              relatedIds: [],
+              epss: null,
+              exploitable: null,
+              previewTruncated: false,
+            },
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/packages')) {
+        return {
+          data: {
+            meta: makeMeta(),
+            total: 1,
+            limit: 50,
+            offset: 0,
+            items: [
+              {
+                package: { id: 'pkg_1', name: 'openssl', installedVersion: '1.0', packageType: 'deb', purl: 'pkg:deb/debian/openssl@1.0' },
+                affectedImages: 1,
+                affectedWorkloads: 1,
+                fixes: { available: 1, unavailable: 0, unknown: 0 },
+                severity: 'High',
+              },
+            ],
+          },
+        };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves/ADV-1/workloads')) {
+        return { data: makeWorkloadPage() };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities/cves/ADV-1?namespace=shop']}>
+        <Routes>
+          <Route path="/vulnerabilities/cves/:id" element={<CveDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Packages' }));
+    const packageLink = await screen.findByRole('link', { name: /openssl/i });
+    expect(packageLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('/vulnerabilities/packages/pkg_1?namespace=shop')
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Workloads' }));
+    const namespaceLink = await screen.findByRole('link', { name: 'shop' });
+    expect(namespaceLink).toHaveAttribute(
+      'href',
+      expect.stringContaining('/vulnerabilities/namespaces/shop?namespace=shop')
+    );
+  });
+
+  test('Package detail opens a dedicated page with linked entity tabs', async () => {
+    const packageDetail = {
+      meta: makeMeta(),
+      data: {
+        package: {
+          id: 'pkg_1',
+          name: 'openssl',
+          installedVersion: '1.0',
+          packageType: 'deb',
+          purl: 'pkg:deb/debian/openssl@1.0',
+        },
+        counts: makeVulnSummaryResponse().data.counts,
+        lastScanAt: '2026-12-22T11:45:00Z',
+      },
+    };
+    const finding = {
+      id: 'finding-1',
+      imageId: 'img-1',
+      advisoryId: 'ADV-1',
+      advisoryLabel: 'CVE-2024-0001',
+      package: packageDetail.data.package,
+      severity: 'High',
+      cvss: null,
+      fixable: true,
+      fixState: 'fixed',
+      fixedVersions: ['1.0.1'],
+      locationCount: 1,
+      affectedWorkloads: 1,
+      conflictingEvidence: false,
+      versionsTruncated: false,
+      lastScanAt: '2026-12-22T11:45:00Z',
+    };
+    const exposure = {
+      id: 'exp-1',
+      workload: makeWorkloadPage().items[0].target,
+      containerId: 'c-1',
+      containerName: 'app',
+      findingId: 'finding-1',
+      imageId: 'img-1',
+      advisoryId: 'ADV-1',
+      packageId: 'pkg_1',
+      severity: 'High',
+      inUse: true,
+      lastScanAt: '2026-12-22T11:45:00Z',
+    };
+    installFetchMock((_options, url) => {
+      if (url.pathname.endsWith('/v1/vulnerabilities/summary')) {
+        return { data: makeVulnSummaryResponse() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/packages/pkg_1')) {
+        return { data: packageDetail };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/cves')) {
+        return { data: makeAdvisoryPage() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/images')) {
+        return { data: makeImagePage() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/workloads')) {
+        return { data: makeWorkloadPage() };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/findings')) {
+        return { data: { meta: makeMeta(), total: 1, limit: 50, offset: 0, items: [finding] } };
+      }
+      if (url.pathname.endsWith('/v1/vulnerabilities/exposures')) {
+        return { data: { meta: makeMeta(), total: 1, limit: 50, offset: 0, items: [exposure] } };
+      }
+      return { data: makeChoicePage([]) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/vulnerabilities/packages/pkg_1?namespace=shop']}>
+        <Routes>
+          <Route path="/vulnerabilities/packages/:id" element={<PackageDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'openssl 1.0' })).toBeInTheDocument();
+    expect(await screen.findByText('pkg:deb/debian/openssl@1.0')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'CVEs' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Workloads' }));
+    const workloadLink = await screen.findByRole('link', { name: /frontend/i });
+    expect(workloadLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/workloads/wl-1?namespace=shop'));
+    const namespaceLink = await screen.findByRole('link', { name: 'shop' });
+    expect(namespaceLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/namespaces/shop?namespace=shop'));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Exposures' }));
+    const advisoryLink = await screen.findByRole('link', { name: 'ADV-1' });
+    expect(advisoryLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/cves/ADV-1?namespace=shop'));
+    const imageLink = await screen.findByRole('link', { name: /img-1/i });
+    expect(imageLink).toHaveAttribute('href', expect.stringContaining('/vulnerabilities/images/img-1?namespace=shop'));
   });
 });

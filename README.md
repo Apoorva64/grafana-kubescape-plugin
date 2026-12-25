@@ -55,7 +55,7 @@ Install on a standalone Grafana host:
 ```bash
 PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
 sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
-sudo unzip -q apoorva64-kubescape-app-1.0.14.zip -d "${PLUGINS_DIR}"
+sudo unzip -q apoorva64-kubescape-app-1.0.15.zip -d "${PLUGINS_DIR}"
 sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
 sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
@@ -82,7 +82,7 @@ Example:
 
 ```bash
 docker run -d --name grafana -p 3000:3000 \
-  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.14@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.14/apoorva64-kubescape-app-1.0.14.zip" \
+  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.15@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.15/apoorva64-kubescape-app-1.0.15.zip" \
   -e "GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app" \
   -v grafana-data:/var/lib/grafana \
   grafana/grafana:13.2.0
@@ -100,7 +100,7 @@ The release workflow publishes a versioned ZIP asset named
 `apoorva64-kubescape-app-<version>.zip` on each `v*` GitHub release. For example:
 
 ```text
-https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.14/apoorva64-kubescape-app-1.0.14.zip
+https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.15/apoorva64-kubescape-app-1.0.15.zip
 ```
 
 The Grafana Helm chart supports installing plugins through its `plugins` list,
@@ -163,7 +163,7 @@ rbac:
 
 plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
-  - apoorva64-kubescape-app@1.0.14@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.14/apoorva64-kubescape-app-1.0.14.zip
+  - apoorva64-kubescape-app@1.0.15@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.15/apoorva64-kubescape-app-1.0.15.zip
 
 env:
   # Remove this line if you install a Grafana-signed release.
@@ -204,7 +204,7 @@ Notes:
   during chart startup (using `GF_PLUGINS_PREINSTALL_SYNC` in recent chart
   versions). If your chart version requires it explicitly, set
   `env.GF_PLUGINS_PREINSTALL` or `env.GF_PLUGINS_PREINSTALL_SYNC` to
-  `apoorva64-kubescape-app@1.0.14@<ZIP URL>` instead of using `plugins:`.
+  `apoorva64-kubescape-app@1.0.15@<ZIP URL>` instead of using `plugins:`.
 - The plugin ZIP is installed into `/var/lib/grafana/plugins`; ensure the
   chart’s persistence/volume configuration keeps that directory persistent.
 - The current release workflow produces unsigned artifacts unless signing is
@@ -237,6 +237,7 @@ The page routes are:
    - `/a/apoorva64-kubescape-app/overview` (default; vulnerability and compliance statistics)
    - `/a/apoorva64-kubescape-app/vulnerabilities` (statistics plus CVEs/Workloads/Images/Namespaces/Diagnostics tables)
    - `/a/apoorva64-kubescape-app/vulnerabilities/cves/{id}` (dedicated CVE details with Packages, Images, Workloads and Namespaces inverse views)
+   - `/a/apoorva64-kubescape-app/vulnerabilities/packages/{id}` (dedicated package details with CVEs, Images, Workloads, Findings and Exposures)
    - `/a/apoorva64-kubescape-app/vulnerabilities/images/{id}` (dedicated image details with CVEs, Workloads, Findings, Exposures and Namespaces)
    - `/a/apoorva64-kubescape-app/vulnerabilities/workloads/{id}` (dedicated workload details with Containers, Images, CVEs, Findings and Exposures)
    - `/a/apoorva64-kubescape-app/vulnerabilities/namespaces/{name}` (dedicated namespace details with CVEs, Workloads, Images and Diagnostics)

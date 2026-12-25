@@ -32,6 +32,7 @@ const (
 	routeVulnAdvisories     = "vuln.advisories"
 	routeVulnAdvisory       = "vuln.advisory"
 	routeVulnAdvisoryPkgs   = "vuln.advisory.packages"
+	routeVulnPackage        = "vuln.package"
 	routeVulnAdvisoryImages = "vuln.advisory.images"
 	routeVulnAdvisoryWorks  = "vuln.advisory.workloads"
 	routeVulnImages         = "vuln.images"
@@ -253,6 +254,7 @@ func buildRoutes() []route {
 	vfPage := append(append([]string{}, vf...), pageKeys...)
 	noAdvisory := append(append([]string{}, base...), "severity", "fixable", "inUse", "search", "imageId", "workloadId", "packageId")
 	noAdvisoryPage := append(append([]string{}, noAdvisory...), pageKeys...)
+	noPackage := append(append([]string{}, base...), "severity", "fixable", "inUse", "search", "imageId", "workloadId", "advisoryId")
 	noImage := append(append([]string{}, base...), "severity", "fixable", "inUse", "search", "workloadId", "advisoryId", "packageId")
 	noWorkload := append(append([]string{}, base...), "severity", "fixable", "inUse", "search", "imageId", "advisoryId", "packageId")
 	noWorkloadPage := append(append([]string{}, noWorkload...), pageKeys...)
@@ -270,6 +272,7 @@ func buildRoutes() []route {
 		addRoute(http.MethodGet, routeVulnAdvisoryPkgs, "/v1/vulnerabilities/cves/{id}/packages", noAdvisoryPage, false),
 		addRoute(http.MethodGet, routeVulnAdvisoryImages, "/v1/vulnerabilities/cves/{id}/images", noAdvisoryPage, false),
 		addRoute(http.MethodGet, routeVulnAdvisoryWorks, "/v1/vulnerabilities/cves/{id}/workloads", noAdvisoryPage, false),
+		addRoute(http.MethodGet, routeVulnPackage, "/v1/vulnerabilities/packages/{id}", noPackage, false),
 		addRoute(http.MethodGet, routeVulnImages, "/v1/vulnerabilities/images", vfPage, false),
 		addRoute(http.MethodGet, routeVulnImage, "/v1/vulnerabilities/images/{id}", noImage, false),
 		addRoute(http.MethodGet, routeVulnWorkloads, "/v1/vulnerabilities/workloads", vfPage, false),
@@ -682,6 +685,8 @@ func (h *Handler) dispatch(key string, scope *policy.Scope, p *query.Params, id 
 		return h.engine.VulnerabilityAdvisoryImages(scope, p, id)
 	case routeVulnAdvisoryWorks:
 		return h.engine.VulnerabilityAdvisoryWorkloads(scope, p, id)
+	case routeVulnPackage:
+		return h.engine.VulnerabilityPackageDetail(scope, p, id)
 	case routeVulnImages:
 		return h.engine.VulnerabilityImages(scope, p)
 	case routeVulnImage:

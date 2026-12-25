@@ -218,6 +218,12 @@ type PackageVariant struct {
 	Severity          string    `json:"severity"`
 }
 
+type PackageDetail struct {
+	Package    Package       `json:"package"`
+	Counts     FindingCounts `json:"counts"`
+	LastScanAt *string       `json:"lastScanAt"`
+}
+
 type Target struct {
 	ID         string  `json:"id"`
 	Kind       string  `json:"kind"`
@@ -530,6 +536,7 @@ type (
 type (
 	VulnerabilitySummaryResponse = DataResponse[VulnerabilitySummary]
 	AdvisoryDetailResponse       = DataResponse[AdvisoryDetail]
+	PackageDetailResponse        = DataResponse[PackageDetail]
 	ImageDetailResponse          = DataResponse[ImageDetail]
 	WorkloadDetailResponse       = DataResponse[WorkloadDetail]
 	ComplianceSummaryResponse    = DataResponse[ComplianceSummary]
