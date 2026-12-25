@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.24 (2026-12-25)
+
+- Remove `KUBESCAPE_SECURITY_PROFILE` and mounted profile-file loading/reload support; deployment profiles are now loaded only from Grafana plugin `jsonData.profile` (or flat `jsonData` profile fields).
+- Remove the deprecated `grafanaNamespace` profile field and migration alias; strict JSON/YAML parsing now rejects it as an unknown field.
+- Move sandbox and E2E profiles into Grafana provisioning `jsonData.profile` and remove profile-file mounts/environment overrides.
+- Remove obsolete YAML profile examples and update README, SPEC and contributing documentation.
+
+## 1.0.23 (2026-12-25)
+
+- Add a full Docker Compose sandbox: `docker compose up --build` starts a k3s cluster, installs Kubescape operator 1.43.0, deploys intentionally vulnerable/misconfigured demo workloads, triggers posture and vulnerability scans, and starts Grafana with the plugin connected and populated.
+- Add sandbox profile, vulnerable workload manifest, pinned Kubescape chart values, bootstrap script/image, Grafana builder image, provisioning and shared kubeconfig/cache volumes.
+- Move the lightweight Playwright/E2E Compose stack to `docker-compose.e2e.yaml`; update CI, contributing docs and npm scripts accordingly.
+- Document the sandbox workflow and verification results in README and docs/SPEC.md.
+
 ## 1.0.22 (2026-12-25)
 
 - Rewrite README and docs/SPEC.md to describe the implemented plugin behavior, configuration, scoring, evidence, API, operations and known limitations.

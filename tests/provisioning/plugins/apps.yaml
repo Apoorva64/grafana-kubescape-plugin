@@ -1,0 +1,53 @@
+apiVersion: 1
+
+apps:
+  - type: 'apoorva64-kubescape-app'
+    org_id: 1
+    org_name: 'Default'
+    disabled: false
+    jsonData:
+      clusterName: E2E Test Cluster
+      profile:
+        {
+          "profileId": "e2e-test",
+          "clusterId": "e2e-cluster",
+          "appId": "apoorva64-kubescape-app",
+          "kubeContextNamespace": "default",
+          "connectionMode": "mounted-kubeconfig",
+          "kubescapeNamespace": "kubescape",
+          "displayName": "E2E Test Cluster",
+          "credential": {
+            "kubeconfigPath": "/etc/kubescape-kube/config",
+            "context": "e2e",
+            "allowedRoot": "/etc/kubescape-kube"
+          },
+          "policyGeneration": "1",
+          "namespaceCeiling": [
+            "default",
+            "shop",
+            "kubescape"
+          ],
+          "bindings": [
+            {
+              "role": "Admin",
+              "namespaces": [
+                "default",
+                "shop",
+                "kubescape"
+              ],
+              "clusterScoped": true,
+              "unrestricted": true,
+              "operate": true
+            },
+            {
+              "role": "Viewer",
+              "namespaces": [
+                "shop"
+              ],
+              "clusterScoped": false,
+              "unrestricted": false,
+              "operate": false
+            }
+          ],
+          "evidenceMode": "sanitized"
+        }

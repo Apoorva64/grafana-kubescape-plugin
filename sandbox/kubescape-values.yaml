@@ -1,0 +1,24 @@
+clusterName: kubescape-sandbox
+capabilities:
+  continuousScan: enable
+  admissionController: disable
+  httpDetection: disable
+  networkEventsStreaming: disable
+  networkPolicyService: disable
+  nodeProfileService: disable
+  nodeSbomGeneration: disable
+  nodeScan: disable
+  relevancy: disable
+  runtimeObservability: disable
+  seccompProfileService: disable
+configurations:
+  persistence: disable
+continuousScanning:
+  matchingRules:
+    match:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        resources: ["deployments"]
+    namespaces:
+      - demo-apps
+      - default

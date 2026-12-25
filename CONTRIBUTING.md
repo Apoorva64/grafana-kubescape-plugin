@@ -57,7 +57,7 @@ The webpack production build writes the frontend assets into `dist/`.
 
 ### End-to-end tests
 
-The repository includes a test-only deployment profile and dummy kubeconfig in `tests/`: `tests/profile.e2e.yaml` and `tests/kubeconfig.e2e.yaml`. They let the backend start without a Kubernetes cluster so the Playwright tests can exercise navigation, tabs and configuration in CI.
+The repository includes a test-only profile in `tests/provisioning/plugins/apps.yaml` and a dummy kubeconfig in `tests/kubeconfig.e2e.yaml`. They let the backend start without a Kubernetes cluster so the Playwright tests can exercise navigation, tabs and configuration in CI.
 
 ```bash
 # Build the plugin into dist first
@@ -66,16 +66,16 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/gpx_backend ./pkg
 cp dist/gpx_backend dist/gpx_backend_linux_amd64
 
 # Start the test Grafana instance
-ANONYMOUS_AUTH_ENABLED=false DEVELOPMENT=false GRAFANA_VERSION=13.2.4 docker compose up -d --build
+ANONYMOUS_AUTH_ENABLED=false DEVELOPMENT=false GRAFANA_VERSION=13.2.4 docker compose -f docker-compose.e2e.yaml up -d --build
 
 # Run Playwright tests
 npm run e2e
 
 # Stop the test Grafana instance
-docker compose down
+docker compose -f docker-compose.e2e.yaml down
 ```
 
-For live verification against a real Kubescape cluster, override the profile/kubeconfig mounts in `docker-compose.yaml` with your deployment files.
+For a real cluster with Kubescape scan data, run the full sandbox from the repository root with `docker compose up --build` (see the README “Quick start: Docker Compose sandbox” section). The root `docker-compose.yaml` starts k3s, installs Kubescape, deploys vulnerable workloads and starts Grafana with the plugin connected. The `docker-compose.e2e.yaml` stack above remains the lightweight cluster-free CI setup.
 
 ### Generators (offline, no runtime downloads)
 
@@ -96,6 +96,6 @@ Both generators are deterministic for identical input. Do not edit generated fil
 2. Copy/package `dist/` as Grafana plugin ID `apoorva64-kubescape-app`, or build and install a ZIP archive as described in the README section **Install from ZIP**:
    - For self-hosted/unsigned development, set `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app` and use a development Grafana instance.
    - For distribution, sign the plugin through the supported Grafana signing process; do not use unsigned builds in shared production.
-3. Mount the deployment profile at the fixed operator path `/etc/apoorva64-kubescape-app/profile.yaml` (or set `KUBESCAPE_SECURITY_PROFILE` to another operator-approved absolute path). The path is never read from the browser.
+3. Provision the deployment profile in Grafana plugin `jsonData.profile` (see `provisioning/plugins/apps.yaml` or `tests/provisioning/plugins/apps.yaml`). The profile is never read from the browser.
 4. Provide the read-only Kubernetes identity. In-cluster mode uses the Grafana pod service account; mounted mode uses the configured kubeconfig mount and context.
 5. Provision or enable the app for the trusted Grafana organization (`provisioning/plugins/apps.yaml` is included).

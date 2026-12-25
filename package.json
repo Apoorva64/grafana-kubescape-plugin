@@ -1,6 +1,6 @@
 {
   "name": "apoorva64-kubescape-app",
-  "version": "1.0.22",
+  "version": "1.0.24",
   "scripts": {
     "build": "webpack -c ./.config/webpack/webpack.config.ts --env production",
     "dev": "webpack -w -c ./.config/webpack/webpack.config.ts --env development",
@@ -10,8 +10,10 @@
     "lint": "eslint --cache .",
     "lint:fix": "npm run lint -- --fix && prettier --write --list-different .",
     "e2e": "playwright test",
-    "server": "docker compose up --build",
-    "sign": "sign-plugin"
+    "server": "docker compose -f docker-compose.e2e.yaml up --build",
+    "sign": "sign-plugin",
+    "sandbox": "docker compose up --build",
+    "sandbox:down": "docker compose down -v"
   },
   "author": "Kubescape",
   "license": "Apache-2.0",

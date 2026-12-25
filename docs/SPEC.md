@@ -1,6 +1,6 @@
 # Kubescape Security for Grafana — Implementation Specification
 
-This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.22`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
+This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.24`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
 
 ## Screenshots
 
@@ -58,26 +58,21 @@ Explicit non-goals / current limitations:
 
 ### 2.1 Instance lifecycle
 
-`NewApp` parses Grafana `JSONData`, loads a profile, builds the runtime and starts the background syncer. The runtime owns a Kubernetes REST client, syncer, store, query engine and API handler. Reads fail closed while configuration is invalid or unavailable.
+`NewApp` parses Grafana `JSONData`, requires a validated deployment profile in `jsonData.profile` (or flat profile fields alongside `clusterName`), builds the runtime and starts the background syncer. The runtime owns a Kubernetes REST client, syncer, store, query engine and API handler. Startup fails closed if profile settings are missing or invalid.
 
-`Dispose` stops the profile watcher, swaps out the current runtime, cancels the syncer, waits for workers up to a 5-second disposal timeout and closes idle HTTP connections.
+`Dispose` swaps out the current runtime, cancels the syncer, waits for workers up to a 5-second disposal timeout and closes idle HTTP connections.
 
 `CheckHealth` performs a bounded Storage discovery request (using `healthTimeoutSeconds`). It reports Storage unreachable, access denied, or healthy (including “No scan records observed” when both published domains contain no records). Health never returns credentials, paths or raw upstream errors.
 
-### 2.2 Profile loading and reload
+### 2.2 Profile loading
 
-Profile sources and precedence:
+Profiles are supplied only through Grafana plugin `jsonData`:
 
-1. If `KUBESCAPE_SECURITY_PROFILE` is set:
-   - If that file exists, it is loaded as a file-backed profile and takes precedence over `jsonData.profile`.
-   - If that file is absent and `jsonData.profile` exists, the plugin falls back to `jsonData.profile`.
-   - Otherwise the plugin fails closed.
-2. Else if `jsonData.profile` exists, it is used.
-3. Else the default `/etc/apoorva64-kubescape-app/profile.yaml` is loaded as file-backed.
+1. Recommended: `jsonData.profile` contains the complete profile object.
+2. Legacy flat acceptance: profile fields may be supplied directly in `jsonData` alongside `clusterName`, as long as no unknown fields are present.
+3. `clusterName` (plain text, max 80 characters) overrides profile `displayName`.
 
-A `clusterName` in Grafana settings overrides profile `displayName` (plain text, max 80 characters). Profile fields may also be supplied flat alongside `clusterName`; mixed unknown fields fail closed. JSON/YAML decoding rejects unknown fields.
-
-File-backed profiles are polled every 15 seconds. If the file bytes represent an equivalent validated profile, no rebuild occurs. A changed profile builds a new runtime, starts its syncer, atomically swaps it in and disposes the old runtime. An invalid/unavailable reload clears the active runtime so requests return `503 invalid_config` until repaired. Grafana settings changes also create a fresh runtime boundary through Grafana's instance manager.
+Missing or invalid profile settings fail at startup with a sanitized `configuration error`; requests cannot reach a runtime without a valid profile. There is no `KUBESCAPE_SECURITY_PROFILE` environment variable or mounted profile file support. JSON decoding applies strict defaults, rejects unknown fields/trailing content and validates credential paths, scopes, intervals and limits. Grafana plugin settings changes create a fresh runtime boundary through Grafana's instance manager.
 
 ## 3. Deployment profile and security model
 
@@ -88,7 +83,7 @@ File-backed profiles are polled every 15 seconds. If the file bytes represent an
 | `profileId` | Required stable identifier (`[A-Za-z0-9_-][A-Za-z0-9._~-]*`, max 160). |
 | `clusterId` | Required stable cluster identifier. |
 | `appId` | Must equal `apoorva64-kubescape-app`. |
-| `kubeContextNamespace` | Required valid Kubernetes namespace name; must match Grafana plugin context namespace. Legacy `grafanaNamespace` is accepted only when `kubeContextNamespace` is unset; conflicting values fail. |
+| `kubeContextNamespace` | Required valid Kubernetes namespace name; must match Grafana plugin context namespace. `grafanaNamespace` is not accepted. |
 | `connectionMode` | `in-cluster` or `mounted-kubeconfig`. `dev-local` is accepted only in builds compiled with `-tags devlocal`; production builds reject it. |
 | `kubescapeNamespace` | Default `kubescape`; used as storage/operator namespace fallback for report lookup, not as a namespace grant. |
 | `displayName` | Optional label max 80 characters. |
@@ -361,17 +356,33 @@ Recommended diagnosis:
 ## 10. Verification and reference versions
 
 - Pinned Storage schema base types: Kubescape Storage `v0.0.451`; catalog: regolibrary revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb` (11 frameworks, 295 union controls).
-- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.22`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
+- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.24`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
 - Backend verification: `go test ./pkg/...`, `go vet ./pkg/...`; race tests supported. Coverage includes normalization/counting/fix/CVSS, vulnerability/compliance projections, filtering/sorting/pagination, profile/authorization/scope rejection, mounted-kubeconfig security, bounded decoding/truncation, list pagination/410/loop handling, retry/stale/access-denial paths, snapshot reuse, revision conflicts and sanitized evidence.
 - Frontend verification: `npm run typecheck`, `npm run lint`, `npm run test:ci` (42 tests), production build (`npm run build`) and Playwright E2E (`npm run e2e`) covering app navigation, configuration display-name save, tabs and sort behavior.
-- Live local verification: plugin `1.0.22` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
+- Live local verification: plugin `1.0.24` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
+- Docker Compose sandbox verification: fresh k3s v1.31.1 cluster with Kubescape operator 1.43.0, demo workloads and scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and Grafana plugin health `OK` with state `ready`. Profile provisioning is entirely through Grafana `jsonData.profile`; `KUBESCAPE_SECURITY_PROFILE` and `grafanaNamespace` are removed.
 
-## 11. Development and deployment references
+## 11. Docker Compose sandbox
+
+The root [`docker-compose.yaml`](../docker-compose.yaml) provides a full local evaluation environment for `docker compose up --build`:
+
+| Service | Implementation |
+| --- | --- |
+| `cluster` | `rancher/k3s:v1.31.1-k3s1` with `server --disable=traefik --disable=servicelb --disable=metrics-server --write-kubeconfig=/output/admin.kubeconfig --tls-san=cluster`, `privileged: true`, persistent `k3s-data` volume and `/output` shared volume. Healthcheck polls `/readyz` with the internal kubeconfig. |
+| `bootstrap` | One-shot Alpine image with pinned `kubectl v1.31.1` and `helm v3.16.2`. Waits for kubeconfig/API/node readiness, rewrites the kubeconfig server to `https://cluster:6443`, writes `/output/config` for Grafana, applies `sandbox/demo-workloads.yaml`, runs `helm upgrade --install` for the vendored `kubescape-operator-1.43.0.tgz` chart, triggers `kubescape-scheduler` and `kubevuln-scheduler` Jobs, then polls Storage until vulnerability manifests contain real matches and WCSS detail contains failed controls. Exits 0 when data is ready; exits non-zero with diagnostics on timeout. |
+| `grafana` | Multi-stage image: `node:26.4.0-bookworm-slim` builds frontend, `golang:1.27.3-bookworm` builds the backend, and `grafana/grafana:13.2.0` receives the plugin at `/var/lib/grafana/plugins/apoorva64-kubescape-app`. Mounts `/etc/kubescape-kube/config` and `sandbox/provisioning/plugins/apps.yaml`, which provides the deployment profile in Grafana `jsonData.profile`; `GF_PATHS_DATA=/var/lib/grafana/data` keeps plugin files from the image visible while persisting Grafana data; admin credentials are `admin`/`admin`. |
+
+`docker compose up --build` starts the services in dependency order (`cluster` healthy → `bootstrap` completed successfully → `grafana`). The bootstrap workload manifest supplies vulnerable images (`httpd:2.4.49`, `nginx:1.14.2`, `redis:6.2.6`, `busybox:1.28`) and broken-practice pod settings (privileged/root/host namespaces/capabilities/missing limits). The Kubescape values disable node-agent/admission/runtime capabilities, enable vulnerability/configuration scanning and continuous scanning for `demo-apps`/`default`, and disable persistence. The vendored chart uses Kubescape operator `1.43.0` images (`operator v0.2.307`, `storage v0.0.451`, `kubevuln v0.3.615`, `kubescape v4.0.23`, `kubescape-ops-tool 0.2.0-r1`).
+
+The sandbox profile in `sandbox/provisioning/plugins/apps.yaml` is provisioned into Grafana `jsonData.profile` and uses mounted-kubeconfig against `/etc/kubescape-kube/config`, `kubeContextNamespace: default`, wildcard namespace ceiling/bindings, `evidenceMode: sanitized`, short 20-second source intervals and 20 req/s limits for responsive local sync. The Grafana plugin and provisioning are static files under `sandbox/`; generated kubeconfig and cluster/Grafana data live in named Docker volumes. Use `SANDBOX_GRAFANA_PORT` to change host port 3000, `SANDBOX_SCAN_TIMEOUT_SECONDS` to change the 900-second scan timeout, and `docker compose down -v` for a clean reset. The sandbox is a local development tool only (privileged container, default credentials, unsigned plugin and intentionally vulnerable workloads).
+
+The lightweight E2E/Playwright stack is preserved in [`docker-compose.e2e.yaml`](../docker-compose.e2e.yaml) and is what CI uses.
+
+## 12. Development and deployment references
 
 - Build/test/generators: [`CONTRIBUTING.md`](../CONTRIBUTING.md)
 - Installation and Helm example: [`README.md`](../README.md)
-- Validated profile examples: [`deploy/profile.example.yaml`](../deploy/profile.example.yaml), [`deploy/profile.in-cluster.yaml`](../deploy/profile.in-cluster.yaml)
 - Minimal non-Helm RBAC: [`deploy/rbac.yaml`](../deploy/rbac.yaml)
-- Provisioning example: [`provisioning/plugins/apps.yaml`](../provisioning/plugins/apps.yaml)
+- Provisioning/profile examples: [`provisioning/plugins/apps.yaml`](../provisioning/plugins/apps.yaml), [`sandbox/provisioning/plugins/apps.yaml`](../sandbox/provisioning/plugins/apps.yaml), [`tests/provisioning/plugins/apps.yaml`](../tests/provisioning/plugins/apps.yaml)
 - Wire contract: [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml)
 - Screenshots: [`docs/screenshots/`](screenshots/)

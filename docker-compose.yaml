@@ -1,16 +1,81 @@
+name: kubescape-sandbox
+
 services:
-  grafana:
-    extends:
-      file: .config/docker-compose-base.yaml
-      service: grafana
-    container_name: 'apoorva64-kubescape-app'
+  cluster:
+    image: rancher/k3s:v1.31.1-k3s1
+    container_name: kubescape-sandbox-cluster
+    command:
+      - server
+      - --disable=traefik
+      - --disable=servicelb
+      - --disable=metrics-server
+      - --write-kubeconfig=/output/admin.kubeconfig
+      - --write-kubeconfig-mode=644
+      - --tls-san=cluster
+    privileged: true
     environment:
-      GF_LOG_FILTERS: plugin.apoorva64-kubescape-app:debug
+      K3S_KUBECONFIG_MODE: "644"
+    tmpfs:
+      - /run
+      - /var/run
+    volumes:
+      - k3s-data:/var/lib/rancher/k3s
+      - sandbox-shared:/output
+    healthcheck:
+      test: ["CMD-SHELL", "kubectl --kubeconfig /output/admin.kubeconfig get --raw=/readyz >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+    restart: unless-stopped
+
+  bootstrap:
+    build:
+      context: ./sandbox
+      dockerfile: bootstrap/Dockerfile
+    image: kubescape-sandbox-bootstrap:local
+    container_name: kubescape-sandbox-bootstrap
+    depends_on:
+      cluster:
+        condition: service_healthy
+    environment:
+      SANDBOX_SCAN_TIMEOUT_SECONDS: ${SANDBOX_SCAN_TIMEOUT_SECONDS:-900}
+    volumes:
+      - sandbox-shared:/output
+    restart: "no"
+
+  grafana:
+    build:
+      context: .
+      dockerfile: sandbox/grafana/Dockerfile
+      args:
+        GRAFANA_VERSION: ${GRAFANA_VERSION:-13.2.0}
+    image: kubescape-sandbox-grafana:local
+    container_name: kubescape-sandbox-grafana
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    ports:
+      - "${SANDBOX_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: apoorva64-kubescape-app
-      GF_AUTH_ANONYMOUS_ENABLED: 'false'
-      KUBESCAPE_SECURITY_PROFILE: /etc/apoorva64-kubescape-app/profile.yaml
-    volumes: !override
-      - ./dist:/var/lib/grafana/plugins/apoorva64-kubescape-app
-      - ./provisioning:/etc/grafana/provisioning
-      - ./tests/profile.e2e.yaml:/etc/apoorva64-kubescape-app/profile.yaml:ro
-      - ./tests/kubeconfig.e2e.yaml:/etc/kubescape-kube/config:ro
+      GF_PATHS_DATA: /var/lib/grafana/data
+    volumes:
+      - grafana-data:/var/lib/grafana/data
+      - sandbox-shared:/etc/kubescape-kube:ro
+      - ./sandbox/provisioning/plugins/apps.yaml:/etc/grafana/provisioning/plugins/apps.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  k3s-data:
+  sandbox-shared:
+  grafana-data:

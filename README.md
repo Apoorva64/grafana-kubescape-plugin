@@ -69,10 +69,60 @@
 - A read-only Kubernetes identity for the plugin (in-cluster ServiceAccount or mounted kubeconfig).
 - For building and tests: Go `1.27.x`, Node `26.4.0`, npm with the checked-in lockfile, Docker for local/E2E Grafana, and Kubernetes with Kubescape Storage for live verification.
 
+## Quick start: Docker Compose sandbox
+
+The repository includes a complete self-contained sandbox. From the repository root:
+
+```bash
+docker compose up --build
+```
+
+This builds the plugin and Grafana image, starts a single-node **k3s** cluster container, installs **Kubescape operator 1.43.0** in that cluster, deploys intentionally vulnerable and misconfigured workloads, triggers posture and vulnerability scans, and starts Grafana with the plugin connected through a generated read-only kubeconfig.
+
+What the sandbox creates:
+
+- **`cluster`** — privileged `rancher/k3s:v1.31.1-k3s1` container (Traefik, ServiceLB and metrics-server disabled). State is kept in the `k3s-data` volume.
+- **`bootstrap`** — one-shot helper container that:
+  - writes the internal Grafana kubeconfig to the shared volume;
+  - applies `sandbox/demo-workloads.yaml` containing vulnerable images (`httpd:2.4.49`, `nginx:1.14.2`, `redis:6.2.6`, `busybox:1.28`) with insecure pod settings (privileged, root user, host networking/PID, added capabilities, missing limits, etc.);
+  - installs the pinned `sandbox/charts/kubescape-operator-1.43.0.tgz` chart with minimal continuous-scanning values;
+  - triggers Kubescape posture and vulnerability scans;
+  - waits until Storage contains vulnerability reports with real matches and compliance summaries with failed controls, then exits successfully.
+- **`grafana`** — Grafana `13.2.0` with plugin **1.0.24** built into the image. It mounts the generated kubeconfig and `sandbox/provisioning/plugins/apps.yaml`, which supplies the sandbox deployment profile in Grafana `jsonData.profile` (sanitized evidence, wildcard namespace ceiling, Admin/Editor/Viewer bindings). Grafana data persists in the `grafana-data` volume (`GF_PATHS_DATA=/var/lib/grafana/data`).
+
+Open **http://localhost:3000** and log in with **`admin` / `admin`**. The Overview, Vulnerabilities and Compliance views populate after the plugin's first in-memory sync.
+
+```bash
+# Follow the one-shot bootstrap progress (first run takes several minutes)
+docker compose logs -f bootstrap
+
+# Check containers
+docker compose ps
+
+# Inspect the sandbox cluster
+docker compose exec cluster kubectl get pods -A
+docker compose exec cluster kubectl get vulnerabilitymanifestsummaries -A
+docker compose exec cluster kubectl get workloadconfigurationscansummaries -A
+
+# Stop containers but keep cluster/Grafana state
+docker compose down
+
+# Reset everything (cluster, scans and Grafana data)
+docker compose down -v
+```
+
+Notes:
+
+- The first run builds the frontend/backend and Grafana image, pulls Kubescape images, and downloads the Grype vulnerability database; expect roughly **5–10 minutes** depending on network speed. Later runs are much faster because `k3s-data`, `grafana-data` and the shared kubeconfig volume persist.
+- **Docker Compose v2** is required. The k3s container is `privileged` because it runs Kubernetes inside Docker. Allow roughly 6–8 GB RAM for the sandbox.
+- Override the host Grafana port with `SANDBOX_GRAFANA_PORT=3001 docker compose up --build`. Increase the scan wait timeout with `SANDBOX_SCAN_TIMEOUT_SECONDS=1200`.
+- The sandbox is for local evaluation/development only. It uses a privileged k3s container, default Grafana credentials, unsigned plugin loading and deliberately vulnerable workloads. Do not expose it to untrusted networks.
+- The lightweight Playwright/E2E stack remains available separately with `docker compose -f docker-compose.e2e.yaml up -d --build`.
+
 ## Install and configure
 
 1. Install the plugin ZIP or load the built plugin directory as described below.
-2. Configure the deployment profile. The recommended path is Grafana plugin `jsonData.profile` (see provisioning/plugins/apps.yaml). A deployment-owned YAML file at `/etc/apoorva64-kubescape-app/profile.yaml`, or a path in `KUBESCAPE_SECURITY_PROFILE`, is also supported.
+2. Configure the deployment profile in Grafana plugin `jsonData.profile` (see `provisioning/plugins/apps.yaml` for an in-cluster example and `sandbox/provisioning/plugins/apps.yaml` for a mounted-kubeconfig example).
 3. Provide a read-only Kubernetes identity:
    - `connectionMode: in-cluster` uses the Grafana pod's service account and projected token.
    - `connectionMode: mounted-kubeconfig` uses `credential.kubeconfigPath`, `credential.context` and `credential.allowedRoot`.
@@ -109,7 +159,7 @@ Install on a standalone Grafana host:
 ```bash
 PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
 sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
-sudo unzip -q apoorva64-kubescape-app-1.0.22.zip -d "${PLUGINS_DIR}"
+sudo unzip -q apoorva64-kubescape-app-1.0.24.zip -d "${PLUGINS_DIR}"
 sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
 sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
@@ -121,7 +171,7 @@ For development or self-hosted unsigned builds, set `GF_PLUGINS_ALLOW_LOADING_UN
 
 ```bash
 docker run -d --name grafana -p 3000:3000 \
-  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.22@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.22/apoorva64-kubescape-app-1.0.22.zip" \
+  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.24@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.24/apoorva64-kubescape-app-1.0.24.zip" \
   -e "GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app" \
   -v grafana-data:/var/lib/grafana \
   grafana/grafana:13.2.0
@@ -134,7 +184,7 @@ Keep `/var/lib/grafana` persistent so the installed plugin survives container re
 The release workflow publishes a versioned ZIP asset:
 
 ```text
-https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.22/apoorva64-kubescape-app-1.0.22.zip
+https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.24/apoorva64-kubescape-app-1.0.24.zip
 ```
 
 The example below uses the Grafana Community Helm chart and runs Grafana in `observability` with a chart-managed ServiceAccount and read-only Storage RBAC.
@@ -185,7 +235,7 @@ rbac:
 
 plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
-  - apoorva64-kubescape-app@1.0.22@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.22/apoorva64-kubescape-app-1.0.22.zip
+  - apoorva64-kubescape-app@1.0.24@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.24/apoorva64-kubescape-app-1.0.24.zip
 
 env:
   # Remove for a Grafana-signed release.
@@ -226,7 +276,7 @@ Notes:
 - In-cluster mode does not need a kubeconfig. For mounted-kubeconfig mode, add a Secret volume and set `connectionMode: mounted-kubeconfig` and the `credential` block in the profile ConfigMap.
 - Grafana filters general environment variables for backend plugin subprocesses. In-cluster mode falls back to `https://kubernetes.default.svc:443` when `KUBERNETES_SERVICE_HOST` / `KUBERNETES_SERVICE_PORT` are absent.
 - The deprecated `grafana/grafana` Helm chart defaults to Grafana 12.x, below the plugin's `>= 13.2.0` requirement. Use `grafana-community/grafana` or a Grafana image meeting the requirement.
-- If referencing the release ZIP through a ConfigMap or deployment, use `apoorva64-kubescape-app@1.0.22@<ZIP URL>` with your internal URL as needed.
+- If referencing the release ZIP through a ConfigMap or deployment, use `apoorva64-kubescape-app@1.0.24@<ZIP URL>` with your internal URL as needed.
 
 ### App routes
 
@@ -247,14 +297,17 @@ Notes:
 
 ## Deployment profile
 
-Profiles can live in Grafana plugin `jsonData.profile` (recommended), or directly at `/etc/apoorva64-kubescape-app/profile.yaml` or the path in `KUBESCAPE_SECURITY_PROFILE`. If `KUBESCAPE_SECURITY_PROFILE` is set and that file exists, it takes precedence over `jsonData.profile`; if the explicit file is absent and `jsonData.profile` exists, the plugin uses `jsonData.profile`. `jsonData` also accepts an optional plain-text `clusterName` (up to 80 characters) that overrides `displayName`; profile fields may also be supplied directly alongside `clusterName`. Unknown keys, kubeconfig uploads, executable credential plugins and invalid policy values fail closed. A file-backed profile is polled every 15 seconds; an equivalent profile is ignored, a changed profile builds a new runtime/syncer/store and drains the old worker, and an invalid/unavailable reload makes reads fail closed with `invalid_config`. Grafana settings changes similarly create a fresh instance boundary.
+Deployment profiles are stored only in Grafana plugin `jsonData.profile` (or profile fields supplied directly in `jsonData` alongside `clusterName`). `jsonData` also accepts an optional plain-text `clusterName` (up to 80 characters) that overrides `displayName`. Unknown keys, kubeconfig uploads, executable credential plugins and invalid policy values fail closed. Startup fails with `invalid_config` if `jsonData.profile` is missing or invalid. Changing Grafana plugin settings creates a fresh instance/runtime boundary; there is no environment-variable or mounted profile file override.
 
-Full validated examples: [`deploy/profile.example.yaml`](deploy/profile.example.yaml), [`deploy/profile.in-cluster.yaml`](deploy/profile.in-cluster.yaml).
+Complete validated examples:
+- [`provisioning/plugins/apps.yaml`](provisioning/plugins/apps.yaml) — in-cluster ServiceAccount profile
+- [`sandbox/provisioning/plugins/apps.yaml`](sandbox/provisioning/plugins/apps.yaml) — mounted-kubeconfig sandbox profile
+- [`tests/provisioning/plugins/apps.yaml`](tests/provisioning/plugins/apps.yaml) — cluster-free E2E profile
 
 | Field | Behavior |
 | --- | --- |
 | `profileId`, `clusterId`, `appId` | Required stable IDs; `appId` must be `apoorva64-kubescape-app`. |
-| `kubeContextNamespace` | Exact trusted Grafana plugin context namespace. Legacy `grafanaNamespace` is accepted as a migration alias when `kubeContextNamespace` is not set; specifying conflicting values fails. Mismatch denies all resource requests. |
+| `kubeContextNamespace` | Exact trusted Grafana plugin context namespace. Mismatch denies all resource requests. |
 | `connectionMode` | `in-cluster` or `mounted-kubeconfig`. `dev-local` is only available in isolation builds compiled with `-tags devlocal`. |
 | `kubescapeNamespace` | Default `kubescape`; used for report namespace fallback, not as a target namespace grant. |
 | `displayName` | Friendly cluster label (up to 80 characters), overridden by `clusterName` when set. |
@@ -264,7 +317,7 @@ Full validated examples: [`deploy/profile.example.yaml`](deploy/profile.example.
 | `evidenceMode` | `sanitized` (default; reads WCS evidence) or `disabled` (summaries and catalog guidance only). |
 | `credential` | Only for mounted-kubeconfig mode: absolute `kubeconfigPath`, explicit `context` and absolute `allowedRoot`. Paths are resolved without breaking projected-secret rotation symlinks; escaping paths, exec/auth plugins, basic auth, impersonation, proxies, insecure TLS, missing CA, non-loopback HTTP and file references outside the mount are rejected. |
 | `sync` | Source intervals, discovery/revalidation, stale-serving horizon, old-scan threshold, pass budgets and sync cooldown. Defaults: VMS 60s, VM 120s, WCSS 120s, WCS 120s, discovery 900s, revalidation 900s, stale-serve 1800s, old-scan 86400s, initial budget 600s, regular budget 180s, enrichment slice 30s, cooldown 60s. |
-| `limits` | Shared rate/burst, GET workers, heavy/enrichment workers, list/object/decode byte bounds, timeouts, response/request/sync-body caps, query concurrency and waiters. Defaults and supported maxima are in the example profiles; for large clusters raise `requestsPerSecond` up to 100, `burst` up to 200, `getWorkers` up to 16 and `heavyGetWorkers` up to 8. |
+| `limits` | Shared rate/burst, GET workers, heavy/enrichment workers, list/object/decode byte bounds, timeouts, response/request/sync-body caps, query concurrency and waiters. Defaults and supported maxima are documented in the provisioning examples; for large clusters raise `requestsPerSecond` up to 100, `burst` up to 200, `getWorkers` up to 16 and `heavyGetWorkers` up to 8. |
 
 ### Kubernetes permissions
 
@@ -417,4 +470,4 @@ npm run e2e
 
 The repository includes unit/fixture tests for domain counting/fix/CVSS/normalization, vulnerability/compliance query projections, filters/sorting/pagination, authorization/profile validation, mounted-kubeconfig security, bounded decoding, metadata pagination/410/loop handling, clean-pass reuse, failed GET retry, required-source denial/stale expiry, revision conflicts, sanitized evidence and API error contracts. Frontend Jest coverage includes navigation, breadcrumbs, filtering, sorting, pagination, sync progress, detail pages and evidence states.
 
-Current implementation snapshot: plugin **1.0.22**, Go tests passing across all packages, frontend Jest suite passing (42 tests), Grafana 13.2.0 live verification with mounted-kubeconfig and Kubescape Storage v0.0.451; full evidence collection verified with 234 ready failed-evaluation pairs and no partial warnings in the local test cluster.
+Current implementation snapshot: plugin **1.0.24**, Go tests passing across all packages, frontend Jest suite passing (42 tests), Grafana 13.2.0 live verification with mounted-kubeconfig and Kubescape Storage v0.0.451. The Docker Compose sandbox was verified end-to-end with a fresh k3s 1.31.1 cluster: Kubescape scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and both plugin domains reached state `ready`.

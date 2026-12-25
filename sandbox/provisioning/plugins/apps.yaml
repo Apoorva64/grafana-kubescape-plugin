@@ -1,0 +1,93 @@
+apiVersion: 1
+
+apps:
+  - type: 'apoorva64-kubescape-app'
+    org_id: 1
+    org_name: 'Default'
+    disabled: false
+    jsonData:
+      clusterName: Kubescape Sandbox
+      profile:
+        {
+          "profileId": "sandbox",
+          "clusterId": "kubescape-sandbox",
+          "appId": "apoorva64-kubescape-app",
+          "kubeContextNamespace": "default",
+          "connectionMode": "mounted-kubeconfig",
+          "kubescapeNamespace": "kubescape",
+          "displayName": "Kubescape Sandbox",
+          "credential": {
+            "kubeconfigPath": "/etc/kubescape-kube/config",
+            "context": "default",
+            "allowedRoot": "/etc/kubescape-kube"
+          },
+          "policyGeneration": "1",
+          "namespaceCeiling": [
+            "*"
+          ],
+          "bindings": [
+            {
+              "role": "Admin",
+              "namespaces": [
+                "*"
+              ],
+              "clusterScoped": true,
+              "unrestricted": true,
+              "operate": true
+            },
+            {
+              "role": "Editor",
+              "namespaces": [
+                "*"
+              ],
+              "clusterScoped": false,
+              "unrestricted": false,
+              "operate": false
+            },
+            {
+              "role": "Viewer",
+              "namespaces": [
+                "*"
+              ],
+              "clusterScoped": false,
+              "unrestricted": false,
+              "operate": false
+            }
+          ],
+          "evidenceMode": "sanitized",
+          "sync": {
+            "vmsIntervalSeconds": 20,
+            "vmIntervalSeconds": 20,
+            "wcssIntervalSeconds": 20,
+            "wcsIntervalSeconds": 20,
+            "discoveryIntervalSeconds": 120,
+            "revalidationSeconds": 120,
+            "staleServeSeconds": 1800,
+            "oldScanSeconds": 86400,
+            "initialPassBudgetSeconds": 300,
+            "regularPassBudgetSeconds": 120,
+            "enrichmentSliceSeconds": 15,
+            "syncCooldownSeconds": 15
+          },
+          "limits": {
+            "requestsPerSecond": 20,
+            "burst": 40,
+            "getWorkers": 8,
+            "heavyGetWorkers": 4,
+            "enrichmentWorkers": 1,
+            "listPageSize": 200,
+            "maxObjectsPerSource": 20000,
+            "maxListPageBytes": 16777216,
+            "maxObjectBytes": 33554432,
+            "maxConcurrentDecodeBytes": 134217728,
+            "healthTimeoutSeconds": 5,
+            "listTimeoutSeconds": 15,
+            "getTimeoutSeconds": 30,
+            "queryTimeoutSeconds": 5,
+            "maxResponseBytes": 2097152,
+            "maxRequestTargetBytes": 8192,
+            "maxSyncBodyBytes": 1024,
+            "queryConcurrency": 16,
+            "queryWaiters": 32
+          }
+        }

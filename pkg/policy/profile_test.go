@@ -266,18 +266,23 @@ func TestParseProfileJSONDetailedErrors(t *testing.T) {
 	}
 }
 
-func TestLegacyGrafanaNamespaceAlias(t *testing.T) {
+func TestGrafanaNamespaceIsRejected(t *testing.T) {
 	raw := strings.Replace(validYAML("", ""), "kubeContextNamespace: default", "grafanaNamespace: default", 1)
-	p, err := ParseProfileForTest([]byte(raw), "/tmp/profile.yaml")
-	if err != nil {
-		t.Fatalf("legacy alias rejected: %v", err)
+	if _, err := ParseProfileForTest([]byte(raw), "/tmp/profile.yaml"); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("deprecated grafanaNamespace accepted in YAML: %v", err)
 	}
-	if p.KubeContextNamespace != "default" || p.GrafanaNamespace != "" {
-		t.Fatalf("legacy alias not normalized: %+v", p)
-	}
-	conflict := strings.Replace(raw, "grafanaNamespace: default", "kubeContextNamespace: default\ngrafanaNamespace: other", 1)
-	if _, err := ParseProfileForTest([]byte(conflict), "/tmp/profile.yaml"); err == nil {
-		t.Fatal("conflicting namespace aliases accepted")
+	rawJSON := []byte(`{
+  "profileId":"json-profile",
+  "clusterId":"json-cluster",
+  "appId":"apoorva64-kubescape-app",
+  "grafanaNamespace":"default",
+  "connectionMode":"in-cluster",
+  "policyGeneration":"1",
+  "namespaceCeiling":["default"],
+  "bindings":[{"role":"Admin","namespaces":["default"],"clusterScoped":true,"unrestricted":true,"operate":true}]
+}`)
+	if _, err := ParseProfileJSON(rawJSON); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("deprecated grafanaNamespace accepted in JSON: %v", err)
 	}
 }
 

@@ -75,16 +75,18 @@ func TestIdentityFromContext(t *testing.T) {
 }
 
 func TestNewAppFailsClosedOnInvalidProfile(t *testing.T) {
-	dir := t.TempDir()
-	bad := filepath.Join(dir, "profile.yaml")
-	if err := os.WriteFile(bad, []byte("profileId: x\nunknownField: yes\n"), 0o600); err != nil {
-		t.Fatal(err)
+	cases := []json.RawMessage{
+		nil,
+		json.RawMessage(`{}`),
+		json.RawMessage(`{"profile":{"profileId":"x","unknownField":true}}`),
+		json.RawMessage(`{"profile":{"profileId":"x"}}`),
 	}
-	t.Setenv(profilePathEnv, bad)
-	if _, err := NewApp(context.Background(), backend.AppInstanceSettings{}); err == nil {
-		t.Fatal("invalid profile accepted")
-	} else if !strings.Contains(err.Error(), "configuration error") {
-		t.Fatalf("unexpected error shape: %v", err)
+	for _, raw := range cases {
+		if _, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: raw}); err == nil {
+			t.Fatalf("invalid or missing jsonData profile accepted: %s", raw)
+		} else if !strings.Contains(err.Error(), "configuration error") {
+			t.Fatalf("unexpected error shape: %v", err)
+		}
 	}
 }
 
@@ -124,35 +126,22 @@ users:
 	if err := os.WriteFile(kube, []byte(kubeYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	profilePath := filepath.Join(dir, "profile.yaml")
-	profileYAML := `profileId: live-test
-clusterId: cluster-live
-appId: apoorva64-kubescape-app
-kubeContextNamespace: default
-connectionMode: mounted-kubeconfig
-kubescapeNamespace: kubescape
-policyGeneration: "1"
-namespaceCeiling: [shop]
-bindings:
-  - role: Admin
-    namespaces: [shop]
-    clusterScoped: true
-    unrestricted: true
-    operate: true
-credential:
-  kubeconfigPath: ` + kube + `
-  context: test
-  allowedRoot: ` + dir + `
-evidenceMode: disabled
-sync:
-  discoveryIntervalSeconds: 900
-  vmsIntervalSeconds: 60
-`
-	if err := os.WriteFile(profilePath, []byte(profileYAML), 0o600); err != nil {
+	settings, err := json.Marshal(map[string]any{
+		"clusterName": "Friendly Cluster",
+		"profile": map[string]any{
+			"profileId": "live-test", "clusterId": "cluster-live", "appId": policy.PluginID,
+			"kubeContextNamespace": "default", "connectionMode": "mounted-kubeconfig",
+			"kubescapeNamespace": "kubescape", "policyGeneration": "1",
+			"namespaceCeiling": []string{"shop"},
+			"bindings":         []map[string]any{{"role": "Admin", "namespaces": []string{"shop"}, "clusterScoped": true, "unrestricted": true, "operate": true}},
+			"credential":       map[string]string{"kubeconfigPath": kube, "context": "test", "allowedRoot": dir},
+			"evidenceMode":     "disabled",
+		},
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(profilePathEnv, profilePath)
-	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: json.RawMessage(`{"clusterName":"Friendly Cluster"}`)})
+	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: settings})
 	if err != nil {
 		t.Fatalf("NewApp: %v", err)
 	}
@@ -229,7 +218,6 @@ users:
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(profilePathEnv, "")
 	inst, err := NewApp(context.Background(), backend.AppInstanceSettings{JSONData: settings})
 	if err != nil {
 		t.Fatalf("NewApp from jsonData: %v", err)

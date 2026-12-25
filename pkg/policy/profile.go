@@ -37,22 +37,20 @@ const (
 
 // Profile is the immutable operator-owned deployment profile.
 type Profile struct {
-	ProfileID            string `yaml:"profileId" json:"profileId"`
-	ClusterID            string `yaml:"clusterId" json:"clusterId"`
-	AppID                string `yaml:"appId" json:"appId"`
-	KubeContextNamespace string `yaml:"kubeContextNamespace" json:"kubeContextNamespace"`
-	// Deprecated: use KubeContextNamespace. Accepted as a migration alias.
-	GrafanaNamespace   string            `yaml:"grafanaNamespace,omitempty" json:"grafanaNamespace,omitempty"`
-	ConnectionMode     string            `yaml:"connectionMode" json:"connectionMode"`
-	KubescapeNamespace string            `yaml:"kubescapeNamespace" json:"kubescapeNamespace"`
-	DisplayName        string            `yaml:"displayName" json:"displayName"`
-	Credential         CredentialProfile `yaml:"credential" json:"credential"`
-	PolicyGeneration   string            `yaml:"policyGeneration" json:"policyGeneration"`
-	NamespaceCeiling   []string          `yaml:"namespaceCeiling" json:"namespaceCeiling"`
-	Bindings           []Binding         `yaml:"bindings" json:"bindings"`
-	EvidenceMode       string            `yaml:"evidenceMode" json:"evidenceMode"`
-	Sync               SyncConfig        `yaml:"sync" json:"sync"`
-	Limits             LimitsConfig      `yaml:"limits" json:"limits"`
+	ProfileID            string            `yaml:"profileId" json:"profileId"`
+	ClusterID            string            `yaml:"clusterId" json:"clusterId"`
+	AppID                string            `yaml:"appId" json:"appId"`
+	KubeContextNamespace string            `yaml:"kubeContextNamespace" json:"kubeContextNamespace"`
+	ConnectionMode       string            `yaml:"connectionMode" json:"connectionMode"`
+	KubescapeNamespace   string            `yaml:"kubescapeNamespace" json:"kubescapeNamespace"`
+	DisplayName          string            `yaml:"displayName" json:"displayName"`
+	Credential           CredentialProfile `yaml:"credential" json:"credential"`
+	PolicyGeneration     string            `yaml:"policyGeneration" json:"policyGeneration"`
+	NamespaceCeiling     []string          `yaml:"namespaceCeiling" json:"namespaceCeiling"`
+	Bindings             []Binding         `yaml:"bindings" json:"bindings"`
+	EvidenceMode         string            `yaml:"evidenceMode" json:"evidenceMode"`
+	Sync                 SyncConfig        `yaml:"sync" json:"sync"`
+	Limits               LimitsConfig      `yaml:"limits" json:"limits"`
 
 	// SourcePath is populated on load; not accepted from input.
 	SourcePath string `yaml:"-" json:"-"`
@@ -166,39 +164,6 @@ func validNamespace(s string) bool {
 	return len(s) > 0 && len(s) <= 63 && k8sNamespacePattern.MatchString(s)
 }
 
-// LoadProfile reads a strict YAML/JSON profile from a fixed operator path.
-func LoadProfile(path string) (*Profile, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, errors.New("profile path is required")
-	}
-	if !filepath.IsAbs(path) {
-		return nil, errors.New("profile path must be absolute")
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, fmt.Errorf("profile unavailable: %w", err)
-	}
-	if info.IsDir() || info.Size() > 1<<20 {
-		return nil, errors.New("profile must be a regular file no larger than 1 MiB")
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read profile: %w", err)
-	}
-	// Parse over defaults using a strict decoder so unknown keys fail closed.
-	p := defaultProfile()
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	dec.KnownFields(true)
-	if err := dec.Decode(&p); err != nil {
-		return nil, fmt.Errorf("invalid profile: %w", sanitizedYAMLError(err))
-	}
-	p.SourcePath = path
-	if err := p.Validate(); err != nil {
-		return nil, err
-	}
-	return &p, nil
-}
-
 func sanitizedYAMLError(err error) error {
 	msg := err.Error()
 	// YAML type errors can echo values; only extract a safe unknown-field
@@ -222,8 +187,8 @@ func sanitizedYAMLError(err error) error {
 }
 
 // ParseProfileJSON decodes and validates a profile from Grafana plugin
-// jsonData. It applies the same strict defaults, unknown-field rejection,
-// policy validation and credential rules as a deployment-owned file.
+// jsonData. It applies strict defaults, unknown-field rejection, policy
+// validation and credential rules.
 func ParseProfileJSON(raw []byte) (*Profile, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, errors.New("profile settings are required")
@@ -293,22 +258,7 @@ func ParseProfileForTest(raw []byte, sourcePath string) (*Profile, error) {
 	return &p, nil
 }
 
-func (p *Profile) normalizeNamespaceAlias() error {
-	if p == nil || p.GrafanaNamespace == "" {
-		return nil
-	}
-	if p.KubeContextNamespace != "" && p.KubeContextNamespace != p.GrafanaNamespace {
-		return errors.New("specify only kubeContextNamespace; grafanaNamespace is deprecated")
-	}
-	p.KubeContextNamespace = p.GrafanaNamespace
-	p.GrafanaNamespace = ""
-	return nil
-}
-
 func (p *Profile) Validate() error {
-	if err := p.normalizeNamespaceAlias(); err != nil {
-		return err
-	}
 	if !profileIDPattern.MatchString(p.ProfileID) || len(p.ProfileID) > 160 {
 		return errors.New("profileId is required and must be a stable identifier")
 	}

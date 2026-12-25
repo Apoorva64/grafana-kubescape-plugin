@@ -35,12 +35,7 @@ import (
 	"github.com/myorg/backend/pkg/telemetry"
 )
 
-const (
-	defaultProfilePath = "/etc/apoorva64-kubescape-app/profile.yaml"
-	profilePathEnv     = "KUBESCAPE_SECURITY_PROFILE"
-	profilePollEvery   = 15 * time.Second
-	disposeTimeout     = 5 * time.Second
-)
+const disposeTimeout = 5 * time.Second
 
 var (
 	_ backend.CallResourceHandler   = (*App)(nil)
@@ -87,15 +82,9 @@ type runtime struct {
 
 // App is one app instance (cache boundary) bound to a deployment profile.
 type App struct {
-	profilePath string
-	clusterName string
-
-	mu        sync.Mutex
-	current   atomic.Pointer[runtime]
-	configErr error
-	closed    bool
-	watchStop chan struct{}
-	watchDone chan struct{}
+	mu      sync.Mutex
+	current atomic.Pointer[runtime]
+	closed  bool
 }
 
 // NewApp validates deployment policy, constructs bounded transports and starts
@@ -114,44 +103,12 @@ func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (_ instan
 		logConfigError("parse_app_settings", err)
 		return nil, err
 	}
-	explicitPath := strings.TrimSpace(os.Getenv(profilePathEnv))
-	path := explicitPath
-	if path == "" {
-		path = defaultProfilePath
+	if settingsConfig.Profile == nil {
+		err := errors.New("configuration error: profile settings are required in plugin jsonData")
+		logConfigError("load_profile_settings", err)
+		return nil, err
 	}
-	var baseProfile *policy.Profile
-	fileBacked := false
-	profileSource := "jsonData.profile"
-	switch {
-	case explicitPath != "":
-		// An explicitly configured deployment profile remains supported and
-		// takes precedence over plugin settings for backwards compatibility.
-		// If that optional path is absent, fall back to jsonData when present.
-		if _, statErr := os.Stat(explicitPath); statErr != nil && settingsConfig.Profile != nil {
-			baseProfile = settingsConfig.Profile
-			profileSource = "jsonData.profile (configured profile file is absent)"
-		} else {
-			baseProfile, err = policy.LoadProfile(explicitPath)
-			if err != nil {
-				logConfigError("load_profile_file", err)
-				return nil, fmt.Errorf("configuration error: %w", err)
-			}
-			fileBacked = true
-			profileSource = "KUBESCAPE_SECURITY_PROFILE file"
-		}
-	case settingsConfig.Profile != nil:
-		// Profile configuration moved to Grafana plugin jsonData.
-		baseProfile = settingsConfig.Profile
-	default:
-		baseProfile, err = policy.LoadProfile(path)
-		if err != nil {
-			logConfigError("load_default_profile_file", err)
-			return nil, fmt.Errorf("configuration error: %w", err)
-		}
-		fileBacked = true
-		profileSource = "default profile file"
-	}
-	profile := cloneProfile(baseProfile)
+	profile := cloneProfile(settingsConfig.Profile)
 	if settingsConfig.ClusterName != "" {
 		profile.DisplayName = settingsConfig.ClusterName
 	}
@@ -159,12 +116,7 @@ func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (_ instan
 		attribute.String("kubescape.connection_mode", profile.ConnectionMode),
 		attribute.String("kubescape.evidence_mode", profile.EvidenceMode),
 	)
-	app := &App{
-		profilePath: path,
-		clusterName: settingsConfig.ClusterName,
-		watchStop:   make(chan struct{}),
-		watchDone:   make(chan struct{}),
-	}
+	app := &App{}
 	rt, err := buildRuntime(ctx, profile)
 	if err != nil {
 		logConfigError("build_runtime", err)
@@ -172,12 +124,7 @@ func NewApp(ctx context.Context, settings backend.AppInstanceSettings) (_ instan
 	}
 	app.current.Store(rt)
 	rt.syncer.Start(context.Background())
-	if fileBacked {
-		go app.watchProfile()
-	} else {
-		close(app.watchDone)
-	}
-	logConfigLoaded(profileSource, profile)
+	logConfigLoaded("jsonData.profile", profile)
 	return app, nil
 }
 
@@ -354,80 +301,6 @@ func identityFromContext(ctx context.Context) api.Identity {
 	return ident
 }
 
-func (a *App) watchProfile() {
-	defer close(a.watchDone)
-	ticker := time.NewTicker(profilePollEvery)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-a.watchStop:
-			return
-		case <-ticker.C:
-		}
-		a.reloadIfChanged()
-	}
-}
-
-func (a *App) reloadIfChanged() {
-	_, span := telemetry.StartSpan(context.Background(), "kubescape.plugin.reload_profile")
-	result := "unchanged"
-	var errCode string
-	defer func() {
-		span.SetAttributes(attribute.String("kubescape.reload.result", result))
-		telemetry.EndSpan(span, errCode)
-	}()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.closed {
-		result = "closed"
-		return
-	}
-	loaded, err := policy.LoadProfile(a.profilePath)
-	if err != nil {
-		logConfigError("reload_profile_file", err)
-		result = "invalid_profile"
-		errCode = "configuration_error"
-		old := a.current.Swap(nil)
-		a.configErr = errors.New("configuration error: deployment policy is unavailable or invalid")
-		a.disposeRuntime(old)
-		return
-	}
-	fresh := cloneProfile(loaded)
-	if a.clusterName != "" {
-		fresh.DisplayName = a.clusterName
-	}
-	old := a.current.Load()
-	if old != nil && profilesEquivalent(old.profile, fresh) {
-		a.configErr = nil
-		return
-	}
-	rt, err := buildRuntime(context.Background(), fresh)
-	if err != nil {
-		logConfigError("reload_build_runtime", err)
-		result = "runtime_error"
-		errCode = "configuration_error"
-		old = a.current.Swap(nil)
-		a.configErr = err
-		a.disposeRuntime(old)
-		return
-	}
-	old = a.current.Swap(rt)
-	a.configErr = nil
-	rt.syncer.Start(context.Background())
-	a.disposeRuntime(old)
-	logConfigLoaded("reloaded profile file", fresh)
-	result = "reloaded"
-}
-
-func profilesEquivalent(a, b *policy.Profile) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
-	return bytes.Equal(x, y)
-}
-
 func (a *App) disposeRuntime(rt *runtime) {
 	if rt == nil {
 		return
@@ -453,11 +326,12 @@ func (a *App) CallResource(ctx context.Context, req *backend.CallResourceRequest
 		)
 		telemetry.EndSpan(span, "invalid_config")
 		a.mu.Lock()
+		closed := a.closed
+		a.mu.Unlock()
 		msg := "Configuration is invalid or unavailable."
-		if a.configErr == nil {
+		if closed {
 			msg = "The plugin is disposed."
 		}
-		a.mu.Unlock()
 		body := []byte(`{"error":{"code":"invalid_config","message":"` + msg + `","requestId":"req-config"}}`)
 		return sender.Send(&backend.CallResourceResponse{
 			Status: 503,
@@ -520,14 +394,6 @@ func (a *App) Dispose() {
 		return
 	}
 	a.closed = true
-	select {
-	case <-a.watchStop:
-	default:
-		close(a.watchStop)
-	}
-	a.mu.Unlock()
-	<-a.watchDone
-	a.mu.Lock()
 	rt := a.current.Swap(nil)
 	a.mu.Unlock()
 	a.disposeRuntime(rt)
