@@ -68,6 +68,14 @@ type DomainOps struct {
 	Unavailable         bool
 }
 
+type SyncProgress struct {
+	Active    bool
+	Phase     string
+	Completed int
+	Total     int
+	Percent   int
+}
+
 type Ops struct {
 	ReplicaID           string
 	ProfileID           string
@@ -81,6 +89,7 @@ type Ops struct {
 	Domains             map[string]DomainOps
 	OrphanedReports     *int
 	UnattributedRecords *int
+	Progress            SyncProgress
 }
 
 // Manager atomically publishes domain snapshots and operational state.

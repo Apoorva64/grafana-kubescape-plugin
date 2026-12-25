@@ -11,6 +11,7 @@ import (
 
 	"github.com/myorg/backend/pkg/policy"
 	"github.com/myorg/backend/pkg/query"
+	"github.com/myorg/backend/pkg/store"
 )
 
 func ReconcileForTest(s *Syncer, ctx context.Context) { s.ReconcileNow(ctx) }
@@ -386,4 +387,75 @@ func TestQueryPathUsesNoClientT30(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = strings.Builder{}
+}
+
+func TestInitialSyncProgressPublished(t *testing.T) {
+	fake := newFakeStorage()
+	addBasicVulnObjects(fake, "shop", "deployment-web-app")
+	started := make(chan struct{}, 1)
+	block := make(chan struct{})
+	fake.blockUntil = block
+	fake.requestStarted = started
+	s, _, mgr := newTestSyncer(t, fake, nil)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.ReconcileNow(context.Background())
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		close(block)
+		t.Fatal("initial sync did not start")
+	}
+	var initial *store.Ops
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		initial = mgr.Ops()
+		if initial != nil && initial.Progress.Active {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if initial == nil || !initial.Progress.Active {
+		close(block)
+		t.Fatal("initial sync progress was not published while sync was running")
+	}
+	if initial.Progress.Phase != "listing" || initial.Domains["vulnerabilities"].State != "initializing" || !initial.Domains["vulnerabilities"].Refreshing {
+		close(block)
+		t.Fatalf("initial progress ops = %+v", initial)
+	}
+	close(block)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("initial sync did not complete")
+	}
+	final := mgr.Ops()
+	if final == nil || final.Progress.Active || final.Progress.Phase != "complete" || final.Progress.Percent != 100 {
+		t.Fatalf("final progress = %+v", final)
+	}
+}
+
+func TestProgressCountersAndPercent(t *testing.T) {
+	s, _, mgr := newTestSyncer(t, newFakeStorage(), nil)
+	s.resetProgress(true)
+	s.progressPhase.Store("listing")
+	s.publishProgressUpdate()
+	if ops := mgr.Ops(); ops == nil || !ops.Progress.Active || ops.Progress.Total != 0 {
+		t.Fatalf("initial progress ops = %+v", ops)
+	}
+	s.addProgressJobs(4)
+	s.completeProgressJob()
+	s.completeProgressJob()
+	s.publishProgressUpdate()
+	ops := mgr.Ops()
+	if ops == nil || ops.Progress.Completed != 2 || ops.Progress.Total != 4 || ops.Progress.Percent != 50 || ops.Progress.Phase != "fetching" {
+		t.Fatalf("mid-sync progress ops = %+v", ops)
+	}
+	s.progressActive.Store(false)
+	s.progressPhase.Store("complete")
+	if progress := s.currentProgress(); progress.Active || progress.Percent != 100 || progress.Phase != "complete" {
+		t.Fatalf("completed progress = %+v", progress)
+	}
 }

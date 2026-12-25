@@ -5,6 +5,7 @@ import { Alert, Button, Spinner, useStyles2 } from '@grafana/ui';
 import { ApiError } from '../../api/client';
 import { Meta } from '../../api/types';
 import { formatDateTime } from '../../utils/format';
+import { InitialSyncProgress } from './InitialSyncProgress';
 
 type Props = {
   meta?: Meta | null;
@@ -92,7 +93,7 @@ function errorPresentation(error: ApiError): {
   }
 }
 
-export function StatusBanner({ meta, error, conflictStopped, loading, onReload }: Props) {
+export function StatusBanner({ meta, error, conflictStopped, onReload }: Props) {
   const styles = useStyles2(getStyles);
   const banners: React.ReactNode[] = [];
 
@@ -131,11 +132,7 @@ export function StatusBanner({ meta, error, conflictStopped, loading, onReload }
         }
       >
         <div>{presentation.message}</div>
-        {error.code === 'initializing' && loading ? (
-          <div className={styles.inlineLoading}>
-            <Spinner size="sm" /> Waiting for first snapshot…
-          </div>
-        ) : null}
+        {error.code === 'initializing' ? <InitialSyncProgress onReady={onReload} /> : null}
       </Alert>
     );
   }

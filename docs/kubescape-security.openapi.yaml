@@ -3542,6 +3542,32 @@ components:
           items:
             $ref: '#/components/schemas/Warning'
           maxItems: 20
+    SyncProgress:
+      type: object
+      additionalProperties: false
+      required:
+      - active
+      - phase
+      - completed
+      - total
+      - percent
+      properties:
+        active:
+          type: boolean
+        phase:
+          type: string
+          minLength: 1
+          maxLength: 64
+        completed:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
     Status:
       type: object
       additionalProperties: false
@@ -3557,6 +3583,7 @@ components:
       - checkedAt
       - sources
       - domains
+      - progress
       properties:
         generatedAt:
           type: string
@@ -3604,6 +3631,8 @@ components:
           items:
             $ref: '#/components/schemas/SyncDomain'
           maxItems: 2
+        progress:
+          $ref: '#/components/schemas/SyncProgress'
     SyncStatus:
       type: object
       additionalProperties: false
@@ -3614,6 +3643,7 @@ components:
       - sources
       - orphanedReports
       - unattributedRecords
+      - progress
       properties:
         generatedAt:
           type: string
@@ -3640,6 +3670,8 @@ components:
           - type: integer
             minimum: 0
           - type: 'null'
+        progress:
+          $ref: '#/components/schemas/SyncProgress'
     SyncAccepted:
       type: object
       additionalProperties: false

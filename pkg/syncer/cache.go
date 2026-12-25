@@ -232,6 +232,7 @@ func (s *Syncer) executeGets(ctx context.Context, spec kubescape.ResourceSpec, j
 					return
 				}
 				out := s.fetchOne(ctx, spec, job)
+				s.completeProgressJob()
 				mu.Lock()
 				e := job.entry
 				now := s.now().UTC()

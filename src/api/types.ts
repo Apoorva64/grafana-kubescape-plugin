@@ -464,6 +464,14 @@ export type SyncDomain = {
   warnings: Warning[];
 };
 
+export type SyncProgress = {
+  active: boolean;
+  phase: string;
+  completed: number;
+  total: number;
+  percent: number;
+};
+
 export type Status = {
   generatedAt: string;
   replicaId: Id;
@@ -476,6 +484,7 @@ export type Status = {
   checkedAt: string | null;
   sources: SourceStatus[];
   domains: SyncDomain[];
+  progress?: SyncProgress;
 };
 
 export type SyncStatus = {
@@ -485,6 +494,7 @@ export type SyncStatus = {
   sources: SourceStatus[];
   orphanedReports: number | null;
   unattributedRecords: number | null;
+  progress?: SyncProgress;
 };
 
 export type SyncAccepted = {

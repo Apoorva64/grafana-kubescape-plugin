@@ -214,6 +214,23 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 
 	now := s.now().UTC()
 	passStart := time.Now()
+	firstSync := !s.published[domainVuln] || !s.published[domainComp]
+	s.resetProgress(firstSync)
+	var progressStop chan struct{}
+	var progressWG sync.WaitGroup
+	progressRunning := false
+	stopProgress := func() {
+		if progressRunning {
+			close(progressStop)
+			progressWG.Wait()
+			progressRunning = false
+		}
+		if s.progressActive.Load() {
+			s.progressActive.Store(false)
+			s.progressPhase.Store("complete")
+		}
+	}
+	defer stopProgress()
 	if ctx.Err() != nil {
 		return
 	}
@@ -242,6 +259,7 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 			s.refreshing[domainName] = true
 			s.stateMu.Unlock()
 		}
+		stopProgress()
 		s.computeDomainHealth(now, attemptStart)
 		for domainName := range startedRefresh {
 			s.refreshing[domainName] = false
@@ -249,6 +267,27 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 		s.buildAndPublish(ctx, now, attemptStart, false)
 		s.observeSyncTelemetry(passStart, attemptStart, didGet)
 		return
+	}
+
+	if firstSync {
+		progressStop = make(chan struct{})
+		progressRunning = true
+		s.progressPhase.Store("listing")
+		s.publishProgressUpdate()
+		progressWG.Add(1)
+		go func() {
+			defer progressWG.Done()
+			ticker := time.NewTicker(500 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-progressStop:
+					return
+				case <-ticker.C:
+					s.publishProgressUpdate()
+				}
+			}
+		}()
 	}
 
 	var vulnResult, compResult passPipelineResult
@@ -282,6 +321,7 @@ func (s *Syncer) runPass(ctx context.Context, force bool) {
 	for domainName := range compResult.startedRefresh {
 		startedRefresh[domainName] = true
 	}
+	stopProgress()
 	s.computeDomainHealth(now, attemptStart)
 	for domainName := range startedRefresh {
 		s.refreshing[domainName] = false
@@ -496,6 +536,7 @@ func (s *Syncer) executePending(ctx context.Context, spec kubescape.ResourceSpec
 		)
 		telemetry.EndSpan(span, errCode)
 	}()
+	s.addProgressJobs(len(jobs))
 	accessDenied, needsRefresh := s.executeGets(ctx, spec, jobs)
 	if accessDenied {
 		code := "source_forbidden"
@@ -1367,6 +1408,94 @@ func (s *Syncer) domainState(domainName string) string {
 	return string(domain.StateReady)
 }
 
+func (s *Syncer) publishProgressUpdate() {
+	progress := s.currentProgress()
+	if previous := s.store.Ops(); previous != nil {
+		ops := *previous
+		ops.Progress = progress
+		domains := make(map[string]store.DomainOps, len(previous.Domains))
+		for name, domain := range previous.Domains {
+			domains[name] = domain
+		}
+		for _, name := range []string{domainVuln, domainComp} {
+			if s.published[name] {
+				continue
+			}
+			domain := domains[name]
+			domain.State = "initializing"
+			domain.Initializing = true
+			domain.Refreshing = true
+			if name == domainVuln {
+				domain.IntervalSeconds = s.profile.Sync.VMSIntervalSeconds
+			} else {
+				domain.IntervalSeconds = s.profile.Sync.WCSSIntervalSeconds
+			}
+			domains[name] = domain
+		}
+		ops.Domains = domains
+		s.store.PublishOps(&ops)
+		return
+	}
+	sources := make([]store.SourceStatus, 0, len(kubescape.Resources))
+	for _, spec := range kubescape.Resources {
+		enabled := s.enabledSource(spec.Source)
+		versionMode := "verified"
+		if !enabled {
+			versionMode = "disabled"
+		}
+		sources = append(sources, store.SourceStatus{
+			Resource:    spec.Resource,
+			Available:   enabled && s.sourceDiscovered(spec.Source),
+			Required:    spec.Required,
+			VersionMode: versionMode,
+		})
+	}
+	domains := map[string]store.DomainOps{
+		domainVuln: {
+			State:           "initializing",
+			Refreshing:      true,
+			IntervalSeconds: s.profile.Sync.VMSIntervalSeconds,
+			Warnings:        []store.Warning{},
+			Initializing:    true,
+		},
+		domainComp: {
+			State:           "initializing",
+			Refreshing:      true,
+			IntervalSeconds: s.profile.Sync.WCSSIntervalSeconds,
+			Warnings:        []store.Warning{},
+			Initializing:    true,
+		},
+	}
+	var reachable *bool
+	var checked *time.Time
+	if !s.checkedAt.IsZero() {
+		value := s.reachable
+		reachable = &value
+		at := s.checkedAt.UTC()
+		checked = &at
+	}
+	clusterName := strings.TrimSpace(s.profile.DisplayName)
+	if clusterName == "" {
+		clusterName = s.profile.ClusterID
+	}
+	orphans := 0
+	unattributed := 0
+	s.store.PublishOps(&store.Ops{
+		ReplicaID:           s.replica,
+		ProfileID:           s.profile.ProfileID,
+		ClusterName:         clusterName,
+		ConnectionMode:      s.profile.ConnectionMode,
+		OperatorNamespace:   s.profile.KubescapeNamespace,
+		Reachable:           reachable,
+		CheckedAt:           checked,
+		Sources:             sources,
+		Domains:             domains,
+		OrphanedReports:     &orphans,
+		UnattributedRecords: &unattributed,
+		Progress:            progress,
+	})
+}
+
 func (s *Syncer) publishOps(now time.Time) {
 	profile := s.profile
 	for _, spec := range kubescape.Resources {
@@ -1531,6 +1660,7 @@ func (s *Syncer) publishOps(now time.Time) {
 		Domains:             domains,
 		OrphanedReports:     &orphans,
 		UnattributedRecords: &unattributed,
+		Progress:            s.currentProgress(),
 	}
 	s.store.PublishOps(ops)
 }

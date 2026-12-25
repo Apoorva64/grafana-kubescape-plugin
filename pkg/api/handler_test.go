@@ -340,7 +340,7 @@ func TestAPIRevisionAndOperatorContract(t *testing.T) {
 	}
 	var status map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &status)
-	if status["replicaId"] != "replica-test" || status["profileId"] != "api-test" || status["sources"] == nil || status["domains"] == nil || status["meta"] != nil {
+	if status["replicaId"] != "replica-test" || status["profileId"] != "api-test" || status["sources"] == nil || status["domains"] == nil || status["meta"] != nil || status["progress"] == nil {
 		t.Fatalf("status shape: %v", status)
 	}
 	rec = f.do(t, http.MethodGet, "/v1/sync", "")
@@ -349,7 +349,7 @@ func TestAPIRevisionAndOperatorContract(t *testing.T) {
 	}
 	var syncStatus map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &syncStatus)
-	for _, k := range []string{"generatedAt", "replicaId", "domains", "sources", "orphanedReports", "unattributedRecords"} {
+	for _, k := range []string{"generatedAt", "replicaId", "domains", "sources", "orphanedReports", "unattributedRecords", "progress"} {
 		if _, ok := syncStatus[k]; !ok {
 			t.Fatalf("sync missing key %s: %v", k, syncStatus)
 		}

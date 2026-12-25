@@ -775,6 +775,16 @@ func convertSources(ops *store.Ops) []dto.SourceStatus {
 	return out
 }
 
+func convertProgress(progress store.SyncProgress) dto.SyncProgress {
+	return dto.SyncProgress{
+		Active:    progress.Active,
+		Phase:     progress.Phase,
+		Completed: progress.Completed,
+		Total:     progress.Total,
+		Percent:   progress.Percent,
+	}
+}
+
 func convertDomains(ops *store.Ops) []dto.SyncDomain {
 	keys := make([]string, 0, len(ops.Domains))
 	for k := range ops.Domains {
@@ -828,7 +838,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request, requestID
 		ConnectionMode: ops.ConnectionMode, OperatorNamespace: ops.OperatorNamespace,
 		KubernetesVersion: copyString(ops.KubernetesVersion), Reachable: copyBool(ops.Reachable),
 		CheckedAt: timeString(ops.CheckedAt), Sources: convertSources(ops),
-		Domains: convertDomains(ops),
+		Domains: convertDomains(ops), Progress: convertProgress(ops.Progress),
 	}
 	h.writeJSON(w, http.StatusOK, status, requestID)
 }
@@ -851,7 +861,7 @@ func (h *Handler) handleSyncGet(w http.ResponseWriter, r *http.Request, requestI
 	status := dto.SyncStatus{
 		GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		ReplicaID:   ops.ReplicaID, Domains: convertDomains(ops), Sources: convertSources(ops),
-		OrphanedReports: orphan, UnattributedRecords: unattributed,
+		OrphanedReports: orphan, UnattributedRecords: unattributed, Progress: convertProgress(ops.Progress),
 	}
 	h.writeJSON(w, http.StatusOK, status, requestID)
 }

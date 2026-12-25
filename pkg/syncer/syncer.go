@@ -10,6 +10,7 @@ import (
 	"hash/fnv"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/myorg/backend/pkg/catalog"
@@ -42,6 +43,12 @@ type Syncer struct {
 	passMu  sync.Mutex
 	loopMu  sync.Mutex
 	stateMu sync.Mutex
+
+	progressActive    atomic.Bool
+	progressCompleted atomic.Int64
+	progressPending   atomic.Int64
+	progressTotal     atomic.Int64
+	progressPhase     atomic.Value
 
 	sources       map[kubescape.Source]*sourceCache
 	discovery     *kubescape.Discovery
@@ -117,10 +124,87 @@ func New(p *policy.Profile, client *kubescape.Client, cat *catalog.Catalog, mgr 
 		snapshotHash:      map[string][32]byte{},
 		triggerCh:         make(chan struct{}, 1),
 	}
+	s.progressPhase.Store("idle")
 	for _, spec := range kubescape.Resources {
 		s.sources[spec.Source] = newSourceCache(spec)
 	}
 	return s, nil
+}
+
+func (s *Syncer) resetProgress(active bool) {
+	s.progressCompleted.Store(0)
+	s.progressPending.Store(0)
+	s.progressTotal.Store(0)
+	s.progressActive.Store(active)
+	if active {
+		s.progressPhase.Store("preparing")
+	} else {
+		s.progressPhase.Store("idle")
+	}
+}
+
+func (s *Syncer) addProgressJobs(n int) {
+	if n <= 0 || !s.progressActive.Load() {
+		return
+	}
+	s.progressPhase.Store("fetching")
+	pending := s.progressPending.Add(int64(n))
+	total := s.progressCompleted.Load() + pending
+	for {
+		previous := s.progressTotal.Load()
+		if total <= previous {
+			break
+		}
+		if s.progressTotal.CompareAndSwap(previous, total) {
+			break
+		}
+	}
+}
+
+func (s *Syncer) completeProgressJob() {
+	if !s.progressActive.Load() {
+		return
+	}
+	if s.progressPending.Add(-1) < 0 {
+		s.progressPending.Store(0)
+	}
+	s.progressCompleted.Add(1)
+}
+
+func (s *Syncer) currentProgress() store.SyncProgress {
+	active := s.progressActive.Load()
+	phase := "idle"
+	if raw := s.progressPhase.Load(); raw != nil {
+		if value, ok := raw.(string); ok {
+			phase = value
+		}
+	}
+	completed := int(s.progressCompleted.Load())
+	total := int(s.progressTotal.Load())
+	percent := 100
+	if active {
+		if total > 0 {
+			if completed > total {
+				completed = total
+			}
+			percent = completed * 100 / total
+			if percent > 99 {
+				percent = 99
+			}
+			if percent < 0 {
+				percent = 0
+			}
+		} else {
+			percent = 0
+		}
+	}
+	return store.SyncProgress{
+		Active:    active,
+		Phase:     phase,
+		Completed: completed,
+		Total:     total,
+		Percent:   percent,
+	}
 }
 
 func maxInt(a, b int) int {

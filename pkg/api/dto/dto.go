@@ -467,6 +467,14 @@ type SyncDomain struct {
 	Warnings          []Warning `json:"warnings"`
 }
 
+type SyncProgress struct {
+	Active    bool   `json:"active"`
+	Phase     string `json:"phase"`
+	Completed int    `json:"completed"`
+	Total     int    `json:"total"`
+	Percent   int    `json:"percent"`
+}
+
 type Status struct {
 	GeneratedAt       string         `json:"generatedAt"`
 	ReplicaID         string         `json:"replicaId"`
@@ -479,6 +487,7 @@ type Status struct {
 	CheckedAt         *string        `json:"checkedAt"`
 	Sources           []SourceStatus `json:"sources"`
 	Domains           []SyncDomain   `json:"domains"`
+	Progress          SyncProgress   `json:"progress"`
 }
 
 type SyncStatus struct {
@@ -488,6 +497,7 @@ type SyncStatus struct {
 	Sources             []SourceStatus `json:"sources"`
 	OrphanedReports     *int           `json:"orphanedReports"`
 	UnattributedRecords *int           `json:"unattributedRecords"`
+	Progress            SyncProgress   `json:"progress"`
 }
 
 type SyncAccepted struct {
