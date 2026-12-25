@@ -31,7 +31,7 @@ import {
   imageDetailHref,
   packageDetailHref,
   useDetailStyles,
-  vulnerabilityBreadcrumbs,
+  vulnerabilityPageNav,
   VulnerabilityDetailHeader,
 } from '../components/vulnerabilities/detailShared';
 import { useLazyData } from '../hooks/useLazyData';
@@ -339,14 +339,16 @@ function WorkloadDetailPage() {
   };
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, title, [
+        { label: 'Workloads', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'workloads' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
           backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
-          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title, [
-            { label: 'Workloads', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'workloads' }) },
-          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

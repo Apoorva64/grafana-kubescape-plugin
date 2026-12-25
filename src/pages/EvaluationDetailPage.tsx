@@ -15,8 +15,8 @@ import {
   ComplianceDetailScope,
   ComplianceNamespaceLink,
   complianceBaseHref,
-  complianceBreadcrumbs,
   complianceHref,
+  compliancePageNav,
   controlDetailHref,
   resourceDetailHref,
 } from '../components/compliance/detailShared';
@@ -156,15 +156,17 @@ function EvaluationDetailPage() {
   const page = evidence.data;
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={compliancePageNav(detailScope, title, [
+        { label: 'Evaluations', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'evaluations' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="compliance" />
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
-          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
-            { label: 'Evaluations', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'evaluations' }) },
-          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? evaluation.error : null)}

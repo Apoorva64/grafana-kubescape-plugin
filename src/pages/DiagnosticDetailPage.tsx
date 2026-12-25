@@ -15,7 +15,7 @@ import {
   NamespaceLink,
   detailHref,
   useDetailStyles,
-  vulnerabilityBreadcrumbs,
+  vulnerabilityPageNav,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
@@ -76,14 +76,16 @@ function DiagnosticDetailPage() {
   const title = data ? `Diagnostic ${data.reason}` : `Diagnostic ${id}`;
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, title, [
+        { label: 'Diagnostics', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'diagnostics' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
           backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
-          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title, [
-            { label: 'Diagnostics', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'diagnostics' }) },
-          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? diagnostic.error : null)}

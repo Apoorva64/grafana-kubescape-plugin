@@ -13,8 +13,8 @@ import { SeverityBadge } from '../components/common/SeverityBadge';
 import {
   ComplianceDetailScope,
   complianceBaseHref,
-  complianceBreadcrumbs,
   complianceHref,
+  compliancePageNav,
   evaluationDetailHref,
   resourceDetailHref,
 } from '../components/compliance/detailShared';
@@ -121,15 +121,17 @@ function ControlDetailPage() {
   ];
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={compliancePageNav(detailScope, title, [
+        { label: 'Controls', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'controls' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="compliance" />
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
-          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
-            { label: 'Controls', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'controls' }) },
-          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

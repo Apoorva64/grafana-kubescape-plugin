@@ -32,7 +32,6 @@ import { DataTable, DataTableColumn, SortState } from '../components/common/Data
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
-import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { DataPagination } from '../components/common/Pagination';
 import { DebouncedSearch, ScopeBar } from '../components/common/ScopeBar';
 import { getSelectStyles } from '../components/common/selectStyles';
@@ -42,9 +41,7 @@ import { SeveritySummary } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useLazyData } from '../hooks/useLazyData';
 import { useRevisionedData } from '../hooks/useRevisionedData';
-import { ROUTES } from '../constants';
 import { EM_DASH, formatDateTime, formatPercent, resourcesLabel } from '../utils/format';
-import { prefixRoute } from '../utils/utils.routing';
 import {
   compactParams,
   keyFromParams,
@@ -530,12 +527,6 @@ function CompliancePage() {
     <PluginPage>
       <div className={styles.page}>
         <AppNav current="compliance" />
-        <Breadcrumbs
-          items={[
-            { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
-            { label: 'Compliance' },
-          ]}
-        />
         <StatusBanner
           meta={meta}
           error={summaryError || (!meta ? dataError : null)}

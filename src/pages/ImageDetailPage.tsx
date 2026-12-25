@@ -30,7 +30,7 @@ import {
   namespaceDetailHref,
   packageDetailHref,
   useDetailStyles,
-  vulnerabilityBreadcrumbs,
+  vulnerabilityPageNav,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
@@ -360,12 +360,11 @@ function ImageDetailPage() {
   };
 
   return (
-    <PluginPage>
+    <PluginPage pageNav={vulnerabilityPageNav(detailScope, title)} renderTitle={() => null}>
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
           backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
-          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title)}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

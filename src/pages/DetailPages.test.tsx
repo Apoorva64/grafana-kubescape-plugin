@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -19,8 +19,10 @@ import PackageDetailPage from './PackageDetailPage';
 
 jest.mock('@grafana/runtime', () => {
   const actual = jest.requireActual('@grafana/runtime');
+  const { TestPluginPage } = jest.requireActual('../testUtils/mockGrafanaRuntime');
   return {
     ...actual,
+    PluginPage: TestPluginPage,
     getBackendSrv: () => ({
       fetch: (options: unknown) =>
         (globalThis as unknown as { __kubescapeFetch: (opts: unknown) => unknown }).__kubescapeFetch(options),
@@ -71,7 +73,13 @@ describe('Vulnerability detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Vulnerabilities');
+    const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(breadcrumbs).toHaveTextContent('Vulnerabilities');
+    expect(breadcrumbs).toHaveTextContent('CVE-2024-0001');
+    expect(within(breadcrumbs).getByRole('link', { name: 'Vulnerabilities' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/vulnerabilities?namespace=shop'
+    );
     expect(await screen.findByText('Test advisory description.')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Packages' })).toBeInTheDocument();

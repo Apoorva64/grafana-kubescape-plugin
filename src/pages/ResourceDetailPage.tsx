@@ -14,8 +14,8 @@ import {
   ComplianceDetailScope,
   ComplianceNamespaceLink,
   complianceBaseHref,
-  complianceBreadcrumbs,
   complianceHref,
+  compliancePageNav,
   controlDetailHref,
   evaluationDetailHref,
   resourceDetailHref,
@@ -123,15 +123,17 @@ function ResourceDetailPage() {
   ];
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={compliancePageNav(detailScope, title, [
+        { label: 'Resources', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'resources' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="compliance" />
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={complianceBaseHref(detailScope)}
-          breadcrumbs={complianceBreadcrumbs(detailScope, title, [
-            { label: 'Resources', href: complianceHref(ROUTES.Compliance, detailScope, { tab: 'resources' }) },
-          ])}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

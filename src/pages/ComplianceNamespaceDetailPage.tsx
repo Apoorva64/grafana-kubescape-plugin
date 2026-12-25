@@ -14,7 +14,7 @@ import { ComplianceOverview } from '../components/compliance/ComplianceOverview'
 import {
   ComplianceDetailScope,
   complianceBaseHref,
-  complianceBreadcrumbs,
+  compliancePageNav,
   controlDetailHref,
   evaluationDetailHref,
   resourceDetailHref,
@@ -246,15 +246,15 @@ function ComplianceNamespaceDetailPage() {
   const backHref = complianceBaseHref(detailScope);
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={compliancePageNav(detailScope, `Namespace ${namespaceName}`)}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="compliance" />
         <VulnerabilityDetailHeader
           backLabel="Back to Compliance"
           backHref={backHref}
-          breadcrumbs={complianceBreadcrumbs(detailScope, `Namespace ${namespaceName}`, [
-            { label: 'Namespaces', href: backHref },
-          ])}
           title={`Namespace ${namespaceName}`}
           meta={scope.meta}
           error={scope.error}

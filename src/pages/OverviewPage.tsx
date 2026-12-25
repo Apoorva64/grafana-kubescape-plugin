@@ -7,7 +7,6 @@ import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { ComplianceSummary, VulnerabilitySummary } from '../api/types';
 import { AppNav } from '../components/common/AppNav';
-import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { MetaHeader } from '../components/common/MetaHeader';
 import { ScopeBar } from '../components/common/ScopeBar';
 import { StatusBanner } from '../components/common/StatusBanner';
@@ -73,15 +72,9 @@ function OverviewPage() {
   const loading = vulnerabilities.summaryLoading || compliance.summaryLoading;
 
   return (
-    <PluginPage>
+    <PluginPage pageNav={{ text: 'Overview' }}>
       <div className={styles.page}>
         <AppNav current="overview" />
-        <Breadcrumbs
-          items={[
-            { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
-            { label: 'Overview' },
-          ]}
-        />
         <MetaHeader
           meta={headerMeta}
           clusterName={clusterName}

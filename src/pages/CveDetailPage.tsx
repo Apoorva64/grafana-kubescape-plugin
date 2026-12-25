@@ -29,7 +29,7 @@ import {
   namespaceDetailHref,
   packageDetailHref,
   useDetailStyles,
-  vulnerabilityBreadcrumbs,
+  vulnerabilityPageNav,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
@@ -288,13 +288,12 @@ function CveDetailPage() {
   };
 
   return (
-    <PluginPage>
+    <PluginPage pageNav={vulnerabilityPageNav(detailScope, title)} renderTitle={() => null}>
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
           backLabel="Back to Vulnerabilities"
           backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
-          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, title)}
           title={title}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? detail.error : null)}

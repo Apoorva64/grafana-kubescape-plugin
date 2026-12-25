@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.17 (2026-12-25)
+
+- Replace the custom breadcrumb component with Grafana's built-in top-bar breadcrumbs driven by `PluginPage.pageNav`.
+- Preserve scoped Compliance and Vulnerabilities links in the breadcrumb parent chain and keep back links scoped.
+- Add unit coverage for the `pageNav` trail builder and page-level breadcrumb wiring.
+
 ## 1.0.16 (2026-12-25)
 
 - Add breadcrumb navigation across Overview, Vulnerabilities, Compliance and all detail views.

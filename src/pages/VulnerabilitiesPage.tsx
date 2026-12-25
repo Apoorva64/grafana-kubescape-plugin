@@ -29,7 +29,6 @@ import { DataTable, DataTableColumn, SortState } from '../components/common/Data
 import { EmptyState } from '../components/common/EmptyState';
 import { ErrorState } from '../components/common/ErrorState';
 import { AppNav } from '../components/common/AppNav';
-import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { DataPagination } from '../components/common/Pagination';
 import { ScopeBar } from '../components/common/ScopeBar';
 import { getSelectStyles } from '../components/common/selectStyles';
@@ -47,9 +46,7 @@ import {
 import { FixBreakdown, SeveritySummary, TargetCell } from '../components/vulnerabilities/shared';
 import { useFilterChoices } from '../hooks/useFilterChoices';
 import { useRevisionedData } from '../hooks/useRevisionedData';
-import { ROUTES } from '../constants';
 import { EM_DASH, formatCount, formatDateTime, shortDigest } from '../utils/format';
-import { prefixRoute } from '../utils/utils.routing';
 import {
   keyFromParams,
   compactParams,
@@ -713,12 +710,6 @@ function VulnerabilitiesPage() {
     <PluginPage>
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
-        <Breadcrumbs
-          items={[
-            { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
-            { label: 'Vulnerabilities' },
-          ]}
-        />
         <StatusBanner
           meta={meta}
           error={summaryError || (!meta ? dataError : null)}

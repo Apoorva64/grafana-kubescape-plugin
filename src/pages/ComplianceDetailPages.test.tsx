@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
@@ -19,8 +19,10 @@ import ComplianceNamespaceDetailPage from './ComplianceNamespaceDetailPage';
 
 jest.mock('@grafana/runtime', () => {
   const actual = jest.requireActual('@grafana/runtime');
+  const { TestPluginPage } = jest.requireActual('../testUtils/mockGrafanaRuntime');
   return {
     ...actual,
+    PluginPage: TestPluginPage,
     getBackendSrv: () => ({
       fetch: (options: unknown) =>
         (globalThis as unknown as { __kubescapeFetch: (opts: unknown) => unknown }).__kubescapeFetch(options),
@@ -151,7 +153,18 @@ describe('Compliance detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Deployment shop/frontend' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+    const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+    expect(breadcrumbs).toHaveTextContent('Compliance');
+    expect(breadcrumbs).toHaveTextContent('Resources');
+    expect(breadcrumbs).toHaveTextContent('Deployment shop/frontend');
+    expect(within(breadcrumbs).getByRole('link', { name: 'Compliance' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/compliance?namespace=shop'
+    );
+    expect(within(breadcrumbs).getByRole('link', { name: 'Resources' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/compliance?namespace=shop&tab=resources'
+    );
     expect(screen.getByRole('link', { name: 'shop' })).toHaveAttribute(
       'href',
       '/a/apoorva64-kubescape-app/compliance/namespaces/shop?namespace=shop'
@@ -287,9 +300,14 @@ describe('Compliance detail pages', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Namespace shop' })).toBeInTheDocument();
-    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumbs' });
     expect(breadcrumb).toHaveTextContent('Compliance');
     expect(breadcrumb).toHaveTextContent('Namespace shop');
+    expect(breadcrumb).not.toHaveTextContent('Namespaces');
+    expect(within(breadcrumb).getByRole('link', { name: 'Compliance' })).toHaveAttribute(
+      'href',
+      '/a/apoorva64-kubescape-app/compliance?namespace=shop'
+    );
     expect(screen.getByRole('tab', { name: 'Controls' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Controls' }));
     const controlLink = await screen.findByRole('link', { name: 'C-0057' });

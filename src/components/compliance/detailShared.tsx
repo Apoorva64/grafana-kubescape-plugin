@@ -1,9 +1,9 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import { GrafanaTheme2 } from '@grafana/data';
+import { GrafanaTheme2, type NavModelItem } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
 import { EM_DASH } from '../../utils/format';
-import { BreadcrumbItem } from '../common/Breadcrumbs';
+import { PageNavItem, buildPageNav } from '../common/pageNav';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
@@ -49,17 +49,15 @@ export function evaluationDetailHref(id: string, scope: ComplianceDetailScope = 
   return complianceHref(`${ROUTES.Compliance}/evaluations/${encodeURIComponent(id)}`, scope);
 }
 
-export function complianceBreadcrumbs(
+export function compliancePageNav(
   scope: ComplianceDetailScope,
-  leaf: React.ReactNode,
-  trail: BreadcrumbItem[] = []
-): BreadcrumbItem[] {
-  return [
-    { label: 'Kubescape Security', href: prefixRoute(ROUTES.Overview) },
+  leaf: string,
+  trail: PageNavItem[] = []
+): NavModelItem {
+  return buildPageNav(leaf, [
     { label: 'Compliance', href: complianceBaseHref(scope) },
     ...trail,
-    { label: leaf },
-  ];
+  ]);
 }
 
 export function complianceNamespaceDetailHref(name: string, scope: ComplianceDetailScope = {}): string {

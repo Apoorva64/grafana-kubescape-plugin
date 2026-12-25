@@ -30,7 +30,7 @@ import {
   diagnosticDetailHref,
   imageDetailHref,
   useDetailStyles,
-  vulnerabilityBreadcrumbs,
+  vulnerabilityPageNav,
   VulnerabilityDetailHeader,
   workloadDetailHref,
 } from '../components/vulnerabilities/detailShared';
@@ -303,14 +303,16 @@ function NamespaceDetailPage() {
   };
 
   return (
-    <PluginPage>
+    <PluginPage
+      pageNav={vulnerabilityPageNav(detailScope, `Namespace ${namespaceName}`, [
+        { label: 'Namespaces', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'namespaces' }) },
+      ])}
+      renderTitle={() => null}
+    >
       <div className={styles.page}>
         <AppNav current="vulnerabilities" />
         <VulnerabilityDetailHeader
           backHref={detailHref(ROUTES.Vulnerabilities, detailScope)}
-          breadcrumbs={vulnerabilityBreadcrumbs(detailScope, `Namespace ${namespaceName}`, [
-            { label: 'Namespaces', href: detailHref(ROUTES.Vulnerabilities, detailScope, { tab: 'namespaces' }) },
-          ])}
           title={`Namespace ${namespaceName}`}
           meta={scope.meta}
           error={scope.error || (!scope.meta ? namespace.error : null)}
