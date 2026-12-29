@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: grafana/plugin-actions/build-plugin@build-plugin/v2.0.3
+      - uses: grafana/plugin-actions/build-plugin@build-plugin/v3.0.0
         with:
           go-version: '1.27.x'
           node-version: '26.4.0'
