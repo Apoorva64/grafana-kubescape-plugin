@@ -44,6 +44,10 @@
       {
         "name": "Evaluation evidence",
         "path": "img/screenshot-evaluation-evidence.png"
+      },
+      {
+        "name": "System",
+        "path": "img/screenshot-system.png"
       }
     ],
     "version": "%VERSION%",

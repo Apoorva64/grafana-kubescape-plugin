@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.27 (2026-12-31)
+
+- Add a System view screenshot and document the read-only scan schedule/result operations view in the README and specification.
+
 ## 1.0.26 (2026-12-31)
 
 - Add a **System** tab showing Kubescape runtime details, live scan-reconciliation progress, sync-domain state and source health.
