@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.26 (2026-12-31)
+
+- Add a **System** tab showing Kubescape runtime details, live scan-reconciliation progress, sync-domain state and source health.
+- Add read-only `GET /resources/v1/scans` for `batch/v1` scan CronJobs and Jobs in the Kubescape namespace, including scan type, schedule, latest result and failure reason/message details.
+- Show scan CronJob schedules and latest results plus Kubescape vulnerability/posture scan Jobs with `Complete`, `Failed`, `Running` and `Pending` statuses, counts, durations and failure details.
+- Add read-only `batch/v1` `cronjobs` and `jobs` permissions to RBAC examples/docs and extend the OpenAPI contract.
+- Add backend and frontend tests for the System tab and scan-status endpoint.
+
 ## 1.0.25 (2026-12-25)
 
 - Set the plugin author metadata to `apoorva64` in `plugin.json` and `package.json`.

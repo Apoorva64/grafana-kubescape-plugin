@@ -513,6 +513,47 @@ type SyncAccepted struct {
 	PollAfterSeconds int    `json:"pollAfterSeconds"`
 }
 
+type ScanCronJob struct {
+	Name               string  `json:"name"`
+	Namespace          string  `json:"namespace"`
+	ScanType           string  `json:"scanType"`
+	Schedule           string  `json:"schedule"`
+	TimeZone           *string `json:"timeZone"`
+	Suspend            bool    `json:"suspend"`
+	Active             int     `json:"active"`
+	LastScheduleTime   *string `json:"lastScheduleTime"`
+	LastSuccessfulTime *string `json:"lastSuccessfulTime"`
+	LatestJobName      *string `json:"latestJobName"`
+	LatestJobStatus    *string `json:"latestJobStatus"`
+	LatestJobReason    *string `json:"latestJobReason"`
+	LatestJobMessage   *string `json:"latestJobMessage"`
+	LatestJobTime      *string `json:"latestJobTime"`
+}
+
+type ScanJob struct {
+	Name            string  `json:"name"`
+	Namespace       string  `json:"namespace"`
+	CronJobName     *string `json:"cronJobName"`
+	ScanType        string  `json:"scanType"`
+	Status          string  `json:"status"`
+	Reason          *string `json:"reason"`
+	Message         *string `json:"message"`
+	CreatedAt       *string `json:"createdAt"`
+	StartTime       *string `json:"startTime"`
+	CompletionTime  *string `json:"completionTime"`
+	DurationSeconds *int    `json:"durationSeconds"`
+	Active          int     `json:"active"`
+	Succeeded       int     `json:"succeeded"`
+	Failed          int     `json:"failed"`
+}
+
+type ScanStatus struct {
+	GeneratedAt string        `json:"generatedAt"`
+	Namespace   string        `json:"namespace"`
+	CronJobs    []ScanCronJob `json:"cronJobs"`
+	Jobs        []ScanJob     `json:"jobs"`
+}
+
 // Named page aliases used by handlers and tests.
 type (
 	AdvisoryPage             = Page[Advisory]

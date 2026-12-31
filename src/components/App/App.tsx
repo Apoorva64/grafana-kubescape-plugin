@@ -16,6 +16,7 @@ const ResourceDetailPage = React.lazy(() => import('../../pages/ResourceDetailPa
 const EvaluationDetailPage = React.lazy(() => import('../../pages/EvaluationDetailPage'));
 const ComplianceNamespaceDetailPage = React.lazy(() => import('../../pages/ComplianceNamespaceDetailPage'));
 const CompliancePage = React.lazy(() => import('../../pages/CompliancePage'));
+const SystemPage = React.lazy(() => import('../../pages/SystemPage'));
 
 function App(props: AppRootProps) {
   return (
@@ -34,6 +35,7 @@ function App(props: AppRootProps) {
         <Route path={`${ROUTES.Compliance}/resources/:id`} element={<ResourceDetailPage />} />
         <Route path={`${ROUTES.Compliance}/evaluations/:id`} element={<EvaluationDetailPage />} />
         <Route path={`${ROUTES.Compliance}/namespaces/:name`} element={<ComplianceNamespaceDetailPage />} />
+        <Route path={ROUTES.System} element={<SystemPage />} />
         {/* Default page (including the app root) renders Overview. */}
         <Route path="*" element={<OverviewPage />} />
       </Routes>

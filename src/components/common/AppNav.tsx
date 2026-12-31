@@ -6,7 +6,7 @@ import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
 type Props = {
-  current: 'overview' | 'vulnerabilities' | 'compliance';
+  current: 'overview' | 'vulnerabilities' | 'compliance' | 'system';
 };
 
 export function AppNav({ current }: Props) {
@@ -33,6 +33,13 @@ export function AppNav({ current }: Props) {
         aria-current={current === 'compliance' ? 'page' : undefined}
       >
         Compliance
+      </a>
+      <a
+        href={prefixRoute(ROUTES.System)}
+        className={`${styles.link} ${current === 'system' ? styles.active : ''}`}
+        aria-current={current === 'system' ? 'page' : undefined}
+      >
+        System
       </a>
     </nav>
   );

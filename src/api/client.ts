@@ -30,6 +30,7 @@ import {
   ResourceDetailResponse,
   ResourcePage,
   Status,
+  ScanStatus,
   SyncAccepted,
   SyncStatus,
   Token,
@@ -813,6 +814,10 @@ export class KubescapeApiClient {
 
   getStatus(options?: RequestOptions): Promise<Status> {
     return this.get('/status', undefined, options);
+  }
+
+  getScans(options?: RequestOptions): Promise<ScanStatus> {
+    return this.get('/scans', undefined, { ...options, noCache: true });
   }
 
   getSyncStatus(options?: RequestOptions): Promise<SyncStatus> {

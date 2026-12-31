@@ -11,11 +11,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
@@ -25,6 +28,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/myorg/backend/pkg/api"
+	"github.com/myorg/backend/pkg/api/dto"
 	"github.com/myorg/backend/pkg/catalog"
 	"github.com/myorg/backend/pkg/domain"
 	"github.com/myorg/backend/pkg/kubescape"
@@ -261,6 +265,13 @@ func buildRuntime(ctx context.Context, profile *policy.Profile) (_ *runtime, ret
 	}
 	engine := query.New(profile, mgr)
 	handler := api.NewHandler(profile, engine, mgr, sync, identityFromContext)
+	handler.SetScanStatusProvider(func(ctx context.Context) (*dto.ScanStatus, error) {
+		scans, err := client.ListScanStatus(ctx, profile.KubescapeNamespace)
+		if err != nil {
+			return nil, err
+		}
+		return convertScanStatus(scans), nil
+	})
 	handler.SetAudit(func(event, outcome string, fields api.AuditFields) {
 		log.DefaultLogger.Info("apoorva64-kubescape-app audit",
 			"event", event,
@@ -278,6 +289,198 @@ func buildRuntime(ctx context.Context, profile *policy.Profile) (_ *runtime, ret
 		profile: profile, client: client, store: mgr, syncer: sync,
 		engine: engine, api: handler, httpAdapter: httpadapter.New(mux),
 	}, nil
+}
+
+func sanitizedText(raw string, max int) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	out, _ := domain.SanitizeText(raw, max)
+	return out
+}
+
+func optionalSanitizedText(raw string, max int) *string {
+	out := sanitizedText(raw, max)
+	if out == "" {
+		return nil
+	}
+	return &out
+}
+
+func scanTimeString(t *metav1.Time) *string {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	value := t.UTC().Format(time.RFC3339Nano)
+	return &value
+}
+
+func scanTypeFor(name string) string {
+	lower := strings.ToLower(name)
+	switch {
+	case strings.Contains(lower, "kubevuln"), strings.Contains(lower, "vuln"):
+		return "vulnerability"
+	case strings.Contains(lower, "kubescape"), strings.Contains(lower, "posture"), strings.Contains(lower, "configuration"):
+		return "posture"
+	default:
+		return "other"
+	}
+}
+
+func jobDurationSeconds(start, completion *metav1.Time) *int {
+	if start == nil || completion == nil || start.IsZero() || completion.IsZero() {
+		return nil
+	}
+	seconds := int(completion.Sub(start.Time).Seconds())
+	if seconds < 0 {
+		seconds = 0
+	}
+	return &seconds
+}
+
+func jobResult(job kubescape.ScanJob) (status string, reason *string, message *string) {
+	status = "pending"
+	var failReason, failMessage string
+	var completeReason, completeMessage string
+	complete := false
+	failed := false
+	for _, condition := range job.Conditions {
+		if !strings.EqualFold(condition.Status, "True") {
+			continue
+		}
+		switch condition.Type {
+		case "Failed":
+			failed = true
+			failReason = condition.Reason
+			failMessage = condition.Message
+		case "Complete", "SuccessCriteriaMet":
+			complete = true
+			if condition.Type == "Complete" || completeReason == "" {
+				completeReason = condition.Reason
+				completeMessage = condition.Message
+			}
+		}
+	}
+	switch {
+	case failed:
+		status = "failed"
+		reason = optionalSanitizedText(failReason, 120)
+		message = optionalSanitizedText(failMessage, 320)
+	case complete || job.Succeeded > 0:
+		status = "complete"
+		reason = optionalSanitizedText(completeReason, 120)
+		message = optionalSanitizedText(completeMessage, 320)
+	case job.Failed > 0 && job.Active == 0:
+		status = "failed"
+	case job.Active > 0 || job.StartTime != nil:
+		status = "running"
+	}
+	return status, reason, message
+}
+
+func scanJobSortTime(job kubescape.ScanJob) time.Time {
+	for _, candidate := range []*metav1.Time{job.CompletionTime, job.StartTime, job.CreatedAt} {
+		if candidate != nil && !candidate.IsZero() {
+			return candidate.Time
+		}
+	}
+	return time.Time{}
+}
+
+func convertScanStatus(raw *kubescape.ScanStatus) *dto.ScanStatus {
+	out := &dto.ScanStatus{
+		GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		CronJobs:    []dto.ScanCronJob{},
+		Jobs:        []dto.ScanJob{},
+	}
+	if raw == nil {
+		return out
+	}
+	out.Namespace = sanitizedText(raw.Namespace, 253)
+	out.CronJobs = make([]dto.ScanCronJob, 0, len(raw.CronJobs))
+	out.Jobs = make([]dto.ScanJob, 0, len(raw.Jobs))
+	// Newest first so latest results are immediately visible.
+	jobs := append([]kubescape.ScanJob(nil), raw.Jobs...)
+	sort.SliceStable(jobs, func(i, j int) bool {
+		return scanJobSortTime(jobs[i]).After(scanJobSortTime(jobs[j]))
+	})
+	type latest struct {
+		name    string
+		status  string
+		reason  *string
+		message *string
+		at      *string
+	}
+	latestByCronJob := map[string]latest{}
+	for _, job := range jobs {
+		owner := job.CronJobName
+		if owner == "" {
+			owner = job.AppLabel
+		}
+		scanType := scanTypeFor(owner)
+		if scanType == "other" {
+			scanType = scanTypeFor(job.Name)
+		}
+		status, reason, message := jobResult(job)
+		dtoJob := dto.ScanJob{
+			Name:            sanitizedText(job.Name, 253),
+			Namespace:       sanitizedText(job.Namespace, 253),
+			ScanType:        scanType,
+			Status:          status,
+			Reason:          reason,
+			Message:         message,
+			CreatedAt:       scanTimeString(job.CreatedAt),
+			StartTime:       scanTimeString(job.StartTime),
+			CompletionTime:  scanTimeString(job.CompletionTime),
+			DurationSeconds: jobDurationSeconds(job.StartTime, job.CompletionTime),
+			Active:          job.Active,
+			Succeeded:       job.Succeeded,
+			Failed:          job.Failed,
+		}
+		if owner != "" {
+			sanitizedOwner := sanitizedText(owner, 253)
+			dtoJob.CronJobName = &sanitizedOwner
+			if _, exists := latestByCronJob[sanitizedOwner]; !exists {
+				at := dtoJob.CompletionTime
+				if at == nil {
+					at = dtoJob.StartTime
+				}
+				if at == nil {
+					at = dtoJob.CreatedAt
+				}
+				latestByCronJob[sanitizedOwner] = latest{
+					name: dtoJob.Name, status: status, reason: reason, message: message, at: at,
+				}
+			}
+		}
+		out.Jobs = append(out.Jobs, dtoJob)
+	}
+	for _, cronJob := range raw.CronJobs {
+		name := sanitizedText(cronJob.Name, 253)
+		item := dto.ScanCronJob{
+			Name:               name,
+			Namespace:          sanitizedText(cronJob.Namespace, 253),
+			ScanType:           scanTypeFor(name),
+			Schedule:           sanitizedText(cronJob.Schedule, 120),
+			TimeZone:           optionalSanitizedText(cronJob.TimeZone, 120),
+			Suspend:            cronJob.Suspend,
+			Active:             cronJob.Active,
+			LastScheduleTime:   scanTimeString(cronJob.LastScheduleTime),
+			LastSuccessfulTime: scanTimeString(cronJob.LastSuccessfulTime),
+		}
+		if entry, ok := latestByCronJob[name]; ok && entry.name != "" {
+			entryName := entry.name
+			entryStatus := entry.status
+			item.LatestJobName = &entryName
+			item.LatestJobStatus = &entryStatus
+			item.LatestJobReason = entry.reason
+			item.LatestJobMessage = entry.message
+			item.LatestJobTime = entry.at
+		}
+		out.CronJobs = append(out.CronJobs, item)
+	}
+	sort.SliceStable(out.CronJobs, func(i, j int) bool { return out.CronJobs[i].Name < out.CronJobs[j].Name })
+	return out
 }
 
 func identityFromContext(ctx context.Context) api.Identity {

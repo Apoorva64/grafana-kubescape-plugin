@@ -7,4 +7,5 @@ export enum ROUTES {
   Overview = 'overview',
   Vulnerabilities = 'vulnerabilities',
   Compliance = 'compliance',
+  System = 'system',
 }

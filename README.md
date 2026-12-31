@@ -42,6 +42,14 @@
   - **Compliance namespace detail:** Overview, Controls, Resources and Evaluations for a namespace.
 - Compliance namespace links from Compliance tables stay inside the Compliance section. Grafana's built-in top-bar breadcrumbs show the path to every detail view.
 
+### System
+- **System** tab for the Kubescape runtime on the current Grafana replica: cluster/profile/replica facts, Storage reachability, Kubernetes version, operator namespace and publication timestamps.
+- Live automatically-refreshing progress for scan reconciliation currently running, including phase, processed/total records and percentage; shows an idle state when nothing is running.
+- Read-only **Scan CronJobs** table with posture/vulnerability scan type, schedule, suspension, active job count, last schedule/success and latest job result (including failure reason/message).
+- **Kubescape vulnerability scans and results** table for posture and vulnerability scan Jobs: status (`Complete`, `Failed`, `Running`, `Pending`), start/completion time, duration, succeeded/failed/active counts and failure/result details.
+- Sync-domain table with state, activity, pending records, interval, last sync/attempt and warnings, plus source-status table with availability, required mode, version mode, pending counts and error codes.
+- Operator-gated like the existing status/sync controls; non-operator roles see a clear access-required message.
+
 ### Security, consistency and operations
 - Profile-scoped authorization: effective namespaces are `ceiling ∩ role grant ∩ requested`, with explicit cluster-scope, unrestricted and operator flags. Missing or mismatched identity fails closed.
 - Scoped content revisions detect changed data and return `409 revision_changed` without row data.
@@ -88,7 +96,7 @@ What the sandbox creates:
   - installs the pinned `sandbox/charts/kubescape-operator-1.43.0.tgz` chart with minimal continuous-scanning values;
   - triggers Kubescape posture and vulnerability scans;
   - waits until Storage contains vulnerability reports with real matches and compliance summaries with failed controls, then exits successfully.
-- **`grafana`** — Grafana `13.2.0` with plugin **1.0.25** built into the image. It mounts the generated kubeconfig and `sandbox/provisioning/plugins/apps.yaml`, which supplies the sandbox deployment profile in Grafana `jsonData.profile` (sanitized evidence, wildcard namespace ceiling, Admin/Editor/Viewer bindings). Grafana data persists in the `grafana-data` volume (`GF_PATHS_DATA=/var/lib/grafana/data`).
+- **`grafana`** — Grafana `13.2.0` with plugin **1.0.26** built into the image. It mounts the generated kubeconfig and `sandbox/provisioning/plugins/apps.yaml`, which supplies the sandbox deployment profile in Grafana `jsonData.profile` (sanitized evidence, wildcard namespace ceiling, Admin/Editor/Viewer bindings). Grafana data persists in the `grafana-data` volume (`GF_PATHS_DATA=/var/lib/grafana/data`).
 
 Open **http://localhost:3000** and log in with **`admin` / `admin`**. The Overview, Vulnerabilities and Compliance views populate after the plugin's first in-memory sync.
 
@@ -159,7 +167,7 @@ Install on a standalone Grafana host:
 ```bash
 PLUGINS_DIR="${GRAFANA_PLUGINS_DIR:-/var/lib/grafana/plugins}"
 sudo rm -rf "${PLUGINS_DIR}/apoorva64-kubescape-app"
-sudo unzip -q apoorva64-kubescape-app-1.0.25.zip -d "${PLUGINS_DIR}"
+sudo unzip -q apoorva64-kubescape-app-1.0.26.zip -d "${PLUGINS_DIR}"
 sudo chown -R grafana:grafana "${PLUGINS_DIR}/apoorva64-kubescape-app"
 sudo chmod +x "${PLUGINS_DIR}/apoorva64-kubescape-app"/gpx_backend*
 sudo systemctl restart grafana-server
@@ -171,7 +179,7 @@ For development or self-hosted unsigned builds, set `GF_PLUGINS_ALLOW_LOADING_UN
 
 ```bash
 docker run -d --name grafana -p 3000:3000 \
-  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.25@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.25/apoorva64-kubescape-app-1.0.25.zip" \
+  -e "GF_PLUGINS_PREINSTALL=apoorva64-kubescape-app@1.0.26@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.26/apoorva64-kubescape-app-1.0.26.zip" \
   -e "GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=apoorva64-kubescape-app" \
   -v grafana-data:/var/lib/grafana \
   grafana/grafana:13.2.0
@@ -184,7 +192,7 @@ Keep `/var/lib/grafana` persistent so the installed plugin survives container re
 The release workflow publishes a versioned ZIP asset:
 
 ```text
-https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.25/apoorva64-kubescape-app-1.0.25.zip
+https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.26/apoorva64-kubescape-app-1.0.26.zip
 ```
 
 The example below uses the Grafana Community Helm chart and runs Grafana in `observability` with a chart-managed ServiceAccount and read-only Storage RBAC.
@@ -232,10 +240,16 @@ rbac:
       resources:
         - workloadconfigurationscans
       verbs: ["get", "list"]
+    # Read-only scan CronJobs and Jobs for the System tab.
+    - apiGroups: ["batch"]
+      resources:
+        - cronjobs
+        - jobs
+      verbs: ["get", "list"]
 
 plugins:
   # Format: <plugin ID>@<plugin version>@<plugin ZIP URL>
-  - apoorva64-kubescape-app@1.0.25@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.25/apoorva64-kubescape-app-1.0.25.zip
+  - apoorva64-kubescape-app@1.0.26@https://github.com/Apoorva64/grafana-kubescape-plugin/releases/download/v1.0.26/apoorva64-kubescape-app-1.0.26.zip
 
 env:
   # Remove for a Grafana-signed release.
@@ -276,7 +290,7 @@ Notes:
 - In-cluster mode does not need a kubeconfig. For mounted-kubeconfig mode, add a Secret volume and set `connectionMode: mounted-kubeconfig` and the `credential` block in the profile ConfigMap.
 - Grafana filters general environment variables for backend plugin subprocesses. In-cluster mode falls back to `https://kubernetes.default.svc:443` when `KUBERNETES_SERVICE_HOST` / `KUBERNETES_SERVICE_PORT` are absent.
 - The deprecated `grafana/grafana` Helm chart defaults to Grafana 12.x, below the plugin's `>= 13.2.0` requirement. Use `grafana-community/grafana` or a Grafana image meeting the requirement.
-- If referencing the release ZIP through a ConfigMap or deployment, use `apoorva64-kubescape-app@1.0.25@<ZIP URL>` with your internal URL as needed.
+- If referencing the release ZIP through a ConfigMap or deployment, use `apoorva64-kubescape-app@1.0.26@<ZIP URL>` with your internal URL as needed.
 
 ### App routes
 
@@ -293,6 +307,7 @@ Notes:
 - `/a/apoorva64-kubescape-app/compliance/resources/{id}`
 - `/a/apoorva64-kubescape-app/compliance/evaluations/{id}`
 - `/a/apoorva64-kubescape-app/compliance/namespaces/{name}`
+- `/a/apoorva64-kubescape-app/system` — Kubescape system status, running scan progress, sync domains and sources
 - `/plugins/apoorva64-kubescape-app` — Configuration
 
 ## Deployment profile
@@ -327,6 +342,7 @@ Grant only `get` and `list` on:
 - `vulnerabilitymanifests` (required for vulnerabilities)
 - `workloadconfigurationscansummaries` (required for compliance)
 - `workloadconfigurationscans` (optional; required only when evidence collection is enabled with `evidenceMode: sanitized`)
+- `batch/v1` `cronjobs` and `jobs` in the Kubescape operator namespace (read-only; used by the System tab to show scan schedules, running/failed Jobs and failure details)
 
 No `watch`, mutation verbs, pod/secret/node reads, token issuance or `operatorcommands` are requested. Optional `vulnerabilitysummaries` and `configurationscansummaries` sources are disabled in the baseline and excluded from reconciliation. For non-Helm deployments, [`deploy/rbac.yaml`](deploy/rbac.yaml) contains a dedicated read-only ServiceAccount plus ClusterRole/ClusterRoleBinding.
 
@@ -470,4 +486,4 @@ npm run e2e
 
 The repository includes unit/fixture tests for domain counting/fix/CVSS/normalization, vulnerability/compliance query projections, filters/sorting/pagination, authorization/profile validation, mounted-kubeconfig security, bounded decoding, metadata pagination/410/loop handling, clean-pass reuse, failed GET retry, required-source denial/stale expiry, revision conflicts, sanitized evidence and API error contracts. Frontend Jest coverage includes navigation, breadcrumbs, filtering, sorting, pagination, sync progress, detail pages and evidence states.
 
-Current implementation snapshot: plugin **1.0.25**, Go tests passing across all packages, frontend Jest suite passing (42 tests), Grafana 13.2.0 live verification with mounted-kubeconfig and Kubescape Storage v0.0.451. The Docker Compose sandbox was verified end-to-end with a fresh k3s 1.31.1 cluster: Kubescape scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and both plugin domains reached state `ready`.
+Current implementation snapshot: plugin **1.0.26**, Go tests passing across all packages, frontend Jest suite passing (45 tests), Grafana 13.2.0 live verification with mounted-kubeconfig and Kubescape Storage v0.0.451. The Docker Compose sandbox was verified end-to-end with a fresh k3s 1.31.1 cluster: Kubescape scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and both plugin domains reached state `ready`.

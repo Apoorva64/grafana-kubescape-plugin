@@ -22,6 +22,12 @@ rules:
     resources:
       - workloadconfigurationscans
     verbs: ["get", "list"]
+  # Read-only scan schedule and job result visibility for the System tab.
+  - apiGroups: ["batch"]
+    resources:
+      - cronjobs
+      - jobs
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

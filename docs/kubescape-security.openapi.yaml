@@ -1614,6 +1614,32 @@ paths:
           $ref: '#/components/responses/Unavailable'
         default:
           $ref: '#/components/responses/Failure'
+  /scans:
+    get:
+      tags:
+      - Operations
+      operationId: getScanStatus
+      summary: Inspect read-only scan CronJobs and Jobs with results in the Kubescape operator namespace
+      x-required-action: operate
+      responses:
+        '200':
+          description: Inspect read-only scan CronJobs and Jobs with results in the Kubescape operator namespace
+          headers:
+            Cache-Control:
+              description: Do not store security responses in shared caches.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanStatus'
+        '429':
+          $ref: '#/components/responses/Limited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        default:
+          $ref: '#/components/responses/Failure'
   /sync:
     get:
       tags:
@@ -3690,6 +3716,166 @@ components:
           maxItems: 2
         progress:
           $ref: '#/components/schemas/SyncProgress'
+    ScanCronJob:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - namespace
+      - scanType
+      - schedule
+      - timeZone
+      - suspend
+      - active
+      - lastScheduleTime
+      - lastSuccessfulTime
+      - latestJobName
+      - latestJobStatus
+      - latestJobReason
+      - latestJobMessage
+      - latestJobTime
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        scanType:
+          type: string
+          enum: [vulnerability, posture, other]
+        schedule:
+          type: string
+        timeZone:
+          anyOf:
+          - type: string
+          - type: 'null'
+        suspend:
+          type: boolean
+        active:
+          type: integer
+          minimum: 0
+        lastScheduleTime:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        lastSuccessfulTime:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        latestJobName:
+          anyOf:
+          - type: string
+          - type: 'null'
+        latestJobStatus:
+          anyOf:
+          - type: string
+          - type: 'null'
+        latestJobReason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        latestJobMessage:
+          anyOf:
+          - type: string
+          - type: 'null'
+        latestJobTime:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    ScanJob:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - namespace
+      - cronJobName
+      - scanType
+      - status
+      - reason
+      - message
+      - createdAt
+      - startTime
+      - completionTime
+      - durationSeconds
+      - active
+      - succeeded
+      - failed
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        cronJobName:
+          anyOf:
+          - type: string
+          - type: 'null'
+        scanType:
+          type: string
+          enum: [vulnerability, posture, other]
+        status:
+          type: string
+          enum: [complete, failed, running, pending]
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        startTime:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        completionTime:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+        active:
+          type: integer
+          minimum: 0
+        succeeded:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+    ScanStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - generatedAt
+      - namespace
+      - cronJobs
+      - jobs
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        namespace:
+          type: string
+        cronJobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanCronJob'
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanJob'
     SyncStatus:
       type: object
       additionalProperties: false

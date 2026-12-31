@@ -87,6 +87,13 @@
     },
     {
       "type": "page",
+      "name": "System",
+      "path": "/a/%PLUGIN_ID%/system",
+      "addToNav": true,
+      "defaultNav": false
+    },
+    {
+      "type": "page",
       "icon": "cog",
       "name": "Configuration",
       "path": "/plugins/%PLUGIN_ID%",

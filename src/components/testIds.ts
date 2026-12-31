@@ -9,4 +9,7 @@ export const testIds = {
   compliance: {
     container: 'data-testid compliance-page',
   },
+  system: {
+    container: 'data-testid system-page',
+  },
 };

@@ -1,6 +1,6 @@
 # Kubescape Security for Grafana — Implementation Specification
 
-This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.25`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
+This document describes the behavior **as implemented** in `apoorva64-kubescape-app` (current release `1.0.26`). The wire-level JSON contract is maintained in [`kubescape-security.openapi.yaml`](kubescape-security.openapi.yaml). For installation, deployment profiles, RBAC and operator instructions, see the project [`README.md`](../README.md).
 
 ## Screenshots
 
@@ -22,8 +22,8 @@ Implemented scope:
 
 - One cluster per Grafana app instance/organization, configured by a deployment profile.
 - Background reconciliation into immutable in-memory snapshots. Browser/API queries never call Kubernetes.
-- Read-only Storage access through `LIST` and `GET`. No mutations, watches, scan triggering, pod/secret/node reads or operator commands.
-- Overview, Vulnerabilities and Compliance pages, dedicated drill-down pages, Grafana breadcrumbs, filtering, server-side sorting, pagination, sync progress and operator-gated sync requests.
+- Read-only Storage access through `LIST` and `GET`, plus bounded read-only `get`/`list` of `batch/v1` `cronjobs` and `jobs` in the Kubescape operator namespace for the System tab. No mutations, watches, scan triggering, pod/secret/node reads or operator commands.
+- Overview, Vulnerabilities, Compliance and System pages, dedicated drill-down pages, Grafana breadcrumbs, filtering, server-side sorting, pagination, sync progress and operator-gated sync requests. The System page shows replica/runtime facts, live currently running scan-reconciliation progress, sync-domain state and source health from the operator status/sync endpoints.
 - Sanitized evidence enrichment from optional `workloadconfigurationscans` (WCS), including catalog guidance, explicit withheld markers and clear evidence states.
 - Prometheus metrics under `kubescape_plugin_*` and OpenTelemetry tracing through the Grafana plugin SDK.
 
@@ -41,7 +41,7 @@ Explicit non-goals / current limitations:
 | Component | Responsibility |
 | --- | --- |
 | `src/module.tsx`, `src/components/App/App.tsx` | Registers the app root/config page, lazy-loads React pages, initializes API session scope and routes. |
-| `src/pages/*` | Overview, Vulnerabilities, Compliance, dedicated detail pages and compliance namespace view. |
+| `src/pages/*` | Overview, Vulnerabilities, Compliance, System, dedicated detail pages and compliance namespace view. |
 | `src/components/*` | Shared tables, charts with accessible text-table equivalents, scope filters, status banners, pagination, sync progress/request controls, Grafana page-nav/breadcrumbs. |
 | `src/api/client.ts` | Grafana `getBackendSrv` client; bounded 20-entry in-memory GET cache, request coalescing, abort handling, session-scope cache invalidation and error normalization. |
 | `pkg/plugin` | Grafana SDK lifecycle, profile loading/precedence/reload, health check, identity extraction, `/v1` HTTP dispatch and fail-closed configuration handling. |
@@ -350,16 +350,17 @@ Recommended diagnosis:
 
 - `GET /api/plugins/apoorva64-kubescape-app/health` for bounded Storage connectivity.
 - `GET .../resources/v1/status` (operator) for sources/domains/progress/warnings and replica ID.
+- `GET .../resources/v1/scans` (operator) for read-only scan CronJobs and Jobs/results (including failure reason/message) in the Kubescape namespace.
 - `GET .../resources/v1/sync` (operator) for domain warnings/pending plus orphaned/unattributed counts.
 - `POST .../resources/v1/sync` with `{}` to request reconciliation (not a scanner trigger).
 
 ## 10. Verification and reference versions
 
 - Pinned Storage schema base types: Kubescape Storage `v0.0.451`; catalog: regolibrary revision `87c3605d0c85901a734eb5ae43152c85bcaf4ecb` (11 frameworks, 295 union controls).
-- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.25`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
+- Minimum Grafana: `13.2.0`. Verified locally with Grafana `13.2.0` (plugin `1.0.26`) and documented Helm example with Grafana Community chart `15.5.3` (Grafana `13.4.1`).
 - Backend verification: `go test ./pkg/...`, `go vet ./pkg/...`; race tests supported. Coverage includes normalization/counting/fix/CVSS, vulnerability/compliance projections, filtering/sorting/pagination, profile/authorization/scope rejection, mounted-kubeconfig security, bounded decoding/truncation, list pagination/410/loop handling, retry/stale/access-denial paths, snapshot reuse, revision conflicts and sanitized evidence.
-- Frontend verification: `npm run typecheck`, `npm run lint`, `npm run test:ci` (42 tests), production build (`npm run build`) and Playwright E2E (`npm run e2e`) covering app navigation, configuration display-name save, tabs and sort behavior.
-- Live local verification: plugin `1.0.25` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
+- Frontend verification: `npm run typecheck`, `npm run lint`, `npm run test:ci` (45 tests), production build (`npm run build`) and Playwright E2E (`npm run e2e`) covering app navigation, configuration display-name save, tabs and sort behavior.
+- Live local verification: plugin `1.0.26` on Grafana 13.2.0 with mounted-kubeconfig and Storage v0.0.451; vulnerability and compliance domains ready; 234 failed evaluations with 234 ready evidence records and zero withheld/unavailable/disabled; all main tabs, detail tabs, breadcrumbs and sort requests verified.
 - Docker Compose sandbox verification: fresh k3s v1.31.1 cluster with Kubescape operator 1.43.0, demo workloads and scans produced 844 unique advisories / 1484 image findings across 4 workloads, 140+ failed compliance evaluations with all evidence records ready, and Grafana plugin health `OK` with state `ready`. Profile provisioning is entirely through Grafana `jsonData.profile`; `KUBESCAPE_SECURITY_PROFILE` and `grafanaNamespace` are removed.
 
 ## 11. Docker Compose sandbox

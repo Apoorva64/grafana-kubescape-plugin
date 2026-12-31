@@ -20,6 +20,7 @@ import (
 
 	"github.com/myorg/backend/pkg/api/dto"
 	"github.com/myorg/backend/pkg/domain"
+	"github.com/myorg/backend/pkg/kubescape"
 	"github.com/myorg/backend/pkg/policy"
 	"github.com/myorg/backend/pkg/query"
 	"github.com/myorg/backend/pkg/store"
@@ -54,6 +55,7 @@ const (
 	routeCompEvidence       = "comp.evidence"
 	routeFilters            = "filters"
 	routeStatus             = "status"
+	routeScans              = "scans"
 	routeSyncGet            = "sync.get"
 	routeSyncPost           = "sync.post"
 )
@@ -97,6 +99,7 @@ type Handler struct {
 	sync     SyncController
 	identity IdentityProvider
 	audit    func(event, outcome string, fields AuditFields)
+	scans    func(context.Context) (*dto.ScanStatus, error)
 
 	querySem     chan struct{}
 	waitMu       sync.Mutex
@@ -149,6 +152,11 @@ func NewHandler(profile *policy.Profile, engine *query.Engine, mgr *store.Manage
 // SetAudit sets a protected audit callback. It receives fixed event names,
 // outcomes and safe identity diagnostics, never raw parameters or payloads.
 func (h *Handler) SetAudit(fn func(event, outcome string, fields AuditFields)) { h.audit = fn }
+
+// SetScanStatusProvider sets the bounded read-only batch/v1 scan status source.
+func (h *Handler) SetScanStatusProvider(fn func(context.Context) (*dto.ScanStatus, error)) {
+	h.scans = fn
+}
 
 func (h *Handler) auditEvent(event, outcome string, fields AuditFields) {
 	if event == "authz_denied" {
@@ -292,6 +300,7 @@ func buildRoutes() []route {
 		addRoute(http.MethodGet, routeCompEvidence, "/v1/compliance/evaluations/{id}/evidence", append(append([]string{}, compBase...), "limit", "offset", "sort", "order"), false),
 		addRoute(http.MethodGet, routeFilters, "/v1/filters", filters, false),
 		addRoute(http.MethodGet, routeStatus, "/v1/status", nil, true),
+		addRoute(http.MethodGet, routeScans, "/v1/scans", nil, true),
 		addRoute(http.MethodGet, routeSyncGet, "/v1/sync", nil, true),
 		addRoute(http.MethodPost, routeSyncPost, "/v1/sync", nil, true),
 	}
@@ -529,6 +538,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case routeStatus:
 		h.handleStatus(w, r, requestID)
 		return
+	case routeScans:
+		h.handleScans(w, r, requestID)
+		return
 	case routeSyncGet:
 		h.handleSyncGet(w, r, requestID)
 		return
@@ -627,6 +639,8 @@ func routeGroup(key string) string {
 		return "filters"
 	case key == routeStatus:
 		return "status"
+	case key == routeScans:
+		return "scans"
 	case strings.HasPrefix(key, "sync."):
 		return "sync"
 	default:
@@ -846,6 +860,29 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request, requestID
 		Domains: convertDomains(ops), Progress: convertProgress(ops.Progress),
 	}
 	h.writeJSON(w, http.StatusOK, status, requestID)
+}
+
+func (h *Handler) handleScans(w http.ResponseWriter, r *http.Request, requestID string) {
+	if h.scans == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "sync_unavailable", "Scan status is unavailable.", requestID, 5)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	scans, err := h.scans(ctx)
+	if err != nil {
+		if kubescape.IsForbidden(err) || kubescape.IsNotFound(err) {
+			h.writeQueryError(w, query.ErrSourceAccessDenied(), requestID)
+			return
+		}
+		h.writeError(w, http.StatusServiceUnavailable, "sync_unavailable", "Scan status is temporarily unavailable.", requestID, 5)
+		return
+	}
+	if scans == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "sync_unavailable", "Scan status is temporarily unavailable.", requestID, 5)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, scans, requestID)
 }
 
 func (h *Handler) handleSyncGet(w http.ResponseWriter, r *http.Request, requestID string) {

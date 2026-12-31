@@ -510,6 +510,47 @@ export type SyncAccepted = {
   pollAfterSeconds: number;
 };
 
+export type ScanCronJob = {
+  name: string;
+  namespace: string;
+  scanType: 'vulnerability' | 'posture' | 'other' | string;
+  schedule: string;
+  timeZone: string | null;
+  suspend: boolean;
+  active: number;
+  lastScheduleTime: string | null;
+  lastSuccessfulTime: string | null;
+  latestJobName: string | null;
+  latestJobStatus: string | null;
+  latestJobReason: string | null;
+  latestJobMessage: string | null;
+  latestJobTime: string | null;
+};
+
+export type ScanJob = {
+  name: string;
+  namespace: string;
+  cronJobName: string | null;
+  scanType: 'vulnerability' | 'posture' | 'other' | string;
+  status: 'complete' | 'failed' | 'running' | 'pending' | string;
+  reason: string | null;
+  message: string | null;
+  createdAt: string | null;
+  startTime: string | null;
+  completionTime: string | null;
+  durationSeconds: number | null;
+  active: number;
+  succeeded: number;
+  failed: number;
+};
+
+export type ScanStatus = {
+  generatedAt: string;
+  namespace: string;
+  cronJobs: ScanCronJob[];
+  jobs: ScanJob[];
+};
+
 // Named response/query types.
 
 export type VulnerabilitySummaryResponse = DataResponse<VulnerabilitySummary>;
